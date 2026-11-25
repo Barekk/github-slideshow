@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Edge Dashboard</title>
+<style>
+  :root {
+    --bg: #07080b;
+    --panel: #11141a;
+    --panel-2: #181c24;
+    --line: #232834;
+    --text: #e9edf3;
+    --muted: #8a93a3;
+    --accent: #f5c518;
+    --accent-2: #3dd6c6;
+    --danger: #ff5d6c;
+    --gap: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+
+  #app {
+    height: 100vh; width: 100vw; padding: var(--gap);
+    display: grid; gap: var(--gap);
+    grid-template-columns: 1.25fr 1fr 1.55fr 1fr 1.1fr;
+    grid-template-areas: "clock cal weather timer todo";
+  }
+  /* Średnie okna / pół ekranu Edge */
+  @media (max-aspect-ratio: 25/9) and (orientation: landscape) {
+    #app { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr;
+      grid-template-areas: "clock weather weather" "cal timer todo"; }
+  }
+  /* Pionowa orientacja Edge (720×2560) */
+  @media (orientation: portrait) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1.4fr 1fr 1.2fr;
+      grid-template-areas: "clock" "cal" "weather" "timer" "todo"; }
+  }
+
+  .panel {
+    position: relative; min-width: 0; min-height: 0;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 22px;
+    padding: 5cqmin; overflow: hidden;
+    container-type: size;
+    display: flex; flex-direction: column;
+  }
+  .panel > .inner { padding: 6cqmin; height: 100%; display: flex; flex-direction: column; min-height: 0; }
+  .label {
+    font-size: clamp(12px, 4.5cqmin, 18px); letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin-bottom: 3cqmin;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  /* ZEGAR */
+  #clock { grid-area: clock; justify-content: center; }
+  .time { font-size: 32cqmin; font-weight: 300; line-height: .95; font-variant-numeric: tabular-nums; letter-spacing: -.02em; display: flex; align-items: baseline; }
+  .time .sec { font-size: .32em; color: var(--accent); margin-left: .25em; font-weight: 500; }
+  .date { font-size: 7.5cqmin; margin-top: 4cqmin; font-weight: 500; }
+  .date-sub { font-size: 5.5cqmin; color: var(--muted); margin-top: 1.5cqmin; }
+  .progress-day { margin-top: 6cqmin; height: 1.6cqmin; min-height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .progress-day > div { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); width: 0; }
+
+  /* KALENDARZ */
+  #cal { grid-area: cal; }
+  .cal-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 1fr; gap: 1cqmin; text-align: center; align-items: center; }
+  .cal-grid div { font-size: 6cqmin; font-variant-numeric: tabular-nums; border-radius: 999px; display: grid; place-items: center; margin: auto; height: min(100%, 11cqmin); aspect-ratio: 1; }
+  .cal-grid .dow { color: var(--muted); font-size: 4.5cqmin; font-weight: 600; aspect-ratio: auto; height: auto; }
+  .cal-grid .other { color: #464d5b; }
+  .cal-grid .we { color: #c7a6a6; }
+  .cal-grid .today { background: var(--accent); color: #111; font-weight: 700; }
+  .cal-nav { display: flex; gap: 2cqmin; }
+  .cal-nav button { width: 10cqmin; height: 10cqmin; min-width: 36px; min-height: 36px; border-radius: 50%; background: var(--line); font-size: 5cqmin; }
+
+  /* POGODA */
+  #weather { grid-area: weather; }
+  .w-now { display: flex; align-items: center; gap: 5cqmin; }
+  .w-icon { font-size: 20cqmin; line-height: 1; }
+  .w-temp { font-size: 20cqmin; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+  .w-desc { font-size: 6cqmin; font-weight: 500; }
+  .w-meta { font-size: clamp(13px, 4.2cqmin, 30px); color: var(--muted); margin-top: 1.5cqmin; line-height: 1.5; white-space: nowrap; }
+  .w-hours { display: flex; justify-content: space-between; margin-top: auto; padding-top: 4cqmin; border-top: 1px solid var(--line); }
+  .w-hours > div, .w-days > div { text-align: center; flex: 1; }
+  .w-hours .h { font-size: 4.2cqmin; color: var(--muted); }
+  .w-hours .i { font-size: 7cqmin; margin: 1cqmin 0; }
+  .w-hours .t { font-size: 5cqmin; font-variant-numeric: tabular-nums; }
+  .w-days { display: flex; margin-top: 4cqmin; }
+  .w-days .d { font-size: 4.2cqmin; color: var(--muted); text-transform: capitalize; }
+  .w-days .i { font-size: 7cqmin; margin: 1cqmin 0; }
+  .w-days .t { font-size: 4.6cqmin; font-variant-numeric: tabular-nums; }
+  .w-days .t span { color: var(--muted); }
+  .w-msg { margin: auto; color: var(--muted); font-size: 5cqmin; text-align: center; }
+
+  /* MINUTNIK */
+  #timer { grid-area: timer; }
+  .ring-wrap { flex: 1; min-height: 0; display: grid; place-items: center; position: relative; }
+  .ring-wrap svg { height: 100%; max-width: 100%; transform: rotate(-90deg); }
+  .ring-bg { stroke: var(--line); }
+  .ring-fg { stroke: var(--accent-2); stroke-linecap: round; transition: stroke-dashoffset .3s linear, stroke .3s; }
+  .ring-text { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15cqmin; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .t-presets, .t-ctrl { display: flex; gap: 2.5cqmin; justify-content: center; margin-top: 3cqmin; }
+  .chip { min-height: 40px; padding: 2.4cqmin 4cqmin; border-radius: 99px; background: var(--line); font-size: 4.6cqmin; font-weight: 600; flex: 1; }
+  .chip.active { background: var(--accent-2); color: #062421; }
+  .chip.primary { background: var(--accent); color: #111; }
+  .chip:active { transform: scale(.96); }
+  #timer.done .ring-fg { stroke: var(--danger); }
+  #timer.done .ring-text { color: var(--danger); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  /* ZADANIA */
+  #todo { grid-area: todo; }
+  .todo-list { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+  .todo-list::-webkit-scrollbar { display: none; }
+  .todo-list li { display: flex; align-items: center; gap: 3cqmin; padding: 2.6cqmin 0; border-bottom: 1px solid var(--line); font-size: 5.2cqmin; min-height: 44px; }
+  .todo-list .box { width: 7cqmin; height: 7cqmin; min-width: 22px; min-height: 22px; border-radius: 50%; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; font-size: .8em; }
+  .todo-list li.done .box { background: var(--accent-2); border-color: var(--accent-2); color: #062421; }
+  .todo-list li.done .txt { color: var(--muted); text-decoration: line-through; }
+  .todo-list .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .todo-list .del { color: var(--muted); font-size: 6cqmin; padding: 0 1cqmin; min-width: 36px; min-height: 36px; }
+  .todo-add { display: flex; gap: 2cqmin; margin-top: 3cqmin; }
+  .todo-add input { flex: 1; min-width: 0; min-height: 44px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); padding: 0 3.5cqmin; font: inherit; font-size: 5cqmin; outline: none; user-select: text; -webkit-user-select: text; }
+  .todo-add input:focus { border-color: var(--accent); }
+  .todo-add button { min-width: 44px; min-height: 44px; border-radius: 14px; background: var(--accent); color: #111; font-size: 7cqmin; font-weight: 700; }
+  .empty { color: var(--muted); font-size: 4.8cqmin; margin-top: 3cqmin; }
+</style>
+</head>
+<body>
+<main id="app">
+
+  <section class="panel" id="clock">
+    <div class="time"><span id="hm">--:--</span><span class="sec" id="ss">--</span></div>
+    <div class="date" id="date"></div>
+    <div class="date-sub" id="dateSub"></div>
+    <div class="progress-day" title="Postęp dnia"><div id="dayBar"></div></div>
+  </section>
+
+  <section class="panel" id="cal">
+    <div class="label"><span id="calTitle"></span>
+      <span class="cal-nav"><button id="calPrev" aria-label="Poprzedni miesiąc">‹</button><button id="calNext" aria-label="Następny miesiąc">›</button></span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </section>
+
+  <section class="panel" id="weather">
+    <div class="label"><span id="wCity">Pogoda</span><span id="wUpd"></span></div>
+    <div id="wBody" style="display:flex;flex-direction:column;flex:1;min-height:0"><div class="w-msg">Ładowanie pogody…</div></div>
+  </section>
+
+  <section class="panel" id="timer">
+    <div class="label"><span>Minutnik</span></div>
+    <div class="ring-wrap">
+      <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="8"/>
+        <circle class="ring-fg" id="ring" cx="60" cy="60" r="52" fill="none" stroke-width="8"/></svg>
+      <div class="ring-text" id="tText">25:00</div>
+    </div>
+    <div class="t-presets" id="presets">
+      <button class="chip" data-min="5">5</button>
+      <button class="chip" data-min="15">15</button>
+      <button class="chip active" data-min="25">25</button>
+      <button class="chip" data-min="50">50</button>
+    </div>
+    <div class="t-ctrl">
+      <button class="chip primary" id="tStart">Start</button>
+      <button class="chip" id="tReset">Reset</button>
+    </div>
+  </section>
+
+  <section class="panel" id="todo">
+    <div class="label"><span>Zadania</span><span id="todoCount"></span></div>
+    <ul class="todo-list" id="todoList"></ul>
+    <form class="todo-add" id="todoForm" autocomplete="off">
+      <input id="todoInput" placeholder="Dodaj zadanie…" maxlength="120">
+      <button type="submit" aria-label="Dodaj">+</button>
+    </form>
+  </section>
+
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const LOCALE = params.get('lang') || 'pl-PL';
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('edge.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('edge.' + k, JSON.stringify(v)); } catch {} }
+  };
+  const pad = (n) => String(n).padStart(2, '0');
+
+  /* ---------- ZEGAR ---------- */
+  const fmtDate = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  function isoWeek(d) {
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day);
+    const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+  }
+  let lastDay = -1;
+  function tickClock() {
+    const n = new Date();
+    $('hm').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes());
+    $('ss').textContent = pad(n.getSeconds());
+    const secs = n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds();
+    $('dayBar').style.width = (secs / 864) + '%';
+    if (n.getDate() !== lastDay) {
+      lastDay = n.getDate();
+      const d = fmtDate.format(n);
+      $('date').textContent = d.charAt(0).toUpperCase() + d.slice(1);
+      const start = new Date(n.getFullYear(), 0, 1);
+      const doy = Math.floor((n - start) / 864e5) + 1;
+      $('dateSub').textContent = `${n.getFullYear()} · tydzień ${isoWeek(n)} · dzień ${doy}`;
+      calOffset = 0; renderCal();
+    }
+  }
+
+  /* ---------- KALENDARZ ---------- */
+  let calOffset = 0;
+  const fmtMonth = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' });
+  const dowNames = [...Array(7)].map((_, i) =>
+    new Intl.DateTimeFormat(LOCALE, { weekday: 'short' }).format(new Date(2024, 0, 1 + i)).slice(0, 2));
+  function renderCal() {
+    const now = new Date();
+    const base = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+    $('calTitle').textContent = fmtMonth.format(base);
+    const startIdx = (base.getDay() + 6) % 7; // poniedziałek = 0
+    const first = new Date(base); first.setDate(1 - startIdx);
+    let html = dowNames.map(d => `<div class="dow">${d}</div>`).join('');
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(first); d.setDate(first.getDate() + i);
+      const cls = [];
+      if (d.getMonth() !== base.getMonth()) cls.push('other');
+      else if (i % 7 >= 5) cls.push('we');
+      if (d.toDateString() === now.toDateString()) cls.push('today');
+      html += `<div class="${cls.join(' ')}">${d.getDate()}</div>`;
+    }
+    $('calGrid').innerHTML = html;
+  }
+  $('calPrev').onclick = () => { calOffset--; renderCal(); };
+  $('calNext').onclick = () => { calOffset++; renderCal(); };
+
+  /* ---------- POGODA (Open-Meteo, bez klucza API) ---------- */
+  const WMO = {
+    0: ['☀️', 'Bezchmurnie', '🌙'], 1: ['🌤️', 'Przeważnie słonecznie', '🌙'], 2: ['⛅', 'Częściowe zachmurzenie', '☁️'],
+    3: ['☁️', 'Pochmurno'], 45: ['🌫️', 'Mgła'], 48: ['🌫️', 'Szadź'],
+    51: ['🌦️', 'Lekka mżawka'], 53: ['🌦️', 'Mżawka'], 55: ['🌧️', 'Gęsta mżawka'],
+    56: ['🌧️', 'Marznąca mżawka'], 57: ['🌧️', 'Marznąca mżawka'],
+    61: ['🌦️', 'Słaby deszcz'], 63: ['🌧️', 'Deszcz'], 65: ['🌧️', 'Ulewa'],
+    66: ['🌧️', 'Marznący deszcz'], 67: ['🌧️', 'Marznący deszcz'],
+    71: ['🌨️', 'Słaby śnieg'], 73: ['🌨️', 'Śnieg'], 75: ['❄️', 'Intensywny śnieg'], 77: ['🌨️', 'Ziarna śniegu'],
+    80: ['🌦️', 'Przelotny deszcz'], 81: ['🌧️', 'Przelotne opady'], 82: ['⛈️', 'Gwałtowne opady'],
+    85: ['🌨️', 'Przelotny śnieg'], 86: ['❄️', 'Śnieżyca'],
+    95: ['⛈️', 'Burza'], 96: ['⛈️', 'Burza z gradem'], 99: ['⛈️', 'Burza z gradem']
+  };
+  const wIcon = (c, day = 1) => { const w = WMO[c] || ['❔']; return (!day && w[2]) ? w[2] : w[0]; };
+  const wDesc = (c) => (WMO[c] || [, 'Nieznane'])[1];
+
+  async function resolveLocation() {
+    const lat = parseFloat(params.get('lat')), lon = parseFloat(params.get('lon'));
+    if (!isNaN(lat) && !isNaN(lon)) return { lat, lon, name: params.get('city') || `${lat.toFixed(2)}, ${lon.toFixed(2)}` };
+    const city = params.get('city') || 'Warszawa';
+    const cached = store.get('geo', null);
+    if (cached && cached.q === city) return cached;
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=pl&format=json`);
+    const j = await r.json();
+    if (!j.results || !j.results.length) throw new Error(`Nie znaleziono miasta „${city}”`);
+    const g = { q: city, lat: j.results[0].latitude, lon: j.results[0].longitude, name: j.results[0].name };
+    store.set('geo', g);
+    return g;
+  }
+
+  async function loadWeather() {
+    try {
+      const loc = await resolveLocation();
+      $('wCity').textContent = loc.name;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}` +
+        `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day` +
+        `&hourly=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max` +
+        `&timezone=auto&forecast_days=6`;
+      const j = await (await fetch(url)).json();
+      store.set('wcache', { j, name: loc.name, t: Date.now() });
+      renderWeather(j);
+    } catch (e) {
+      const c = store.get('wcache', null);
+      if (c) { $('wCity').textContent = c.name; renderWeather(c.j, true); }
+      else $('wBody').innerHTML = `<div class="w-msg">Brak danych pogodowych<br><small>${e.message || e}</small></div>`;
+    }
+  }
+
+  function renderWeather(j, stale) {
+    const c = j.current, dly = j.daily, hr = j.hourly;
+    const hm = (s) => s.slice(11, 16);
+    const nowIdx = Math.max(0, hr.time.findIndex(t => t >= c.time.slice(0, 13)));
+    let hours = '';
+    for (let k = 1; k <= 7; k++) {
+      const i = nowIdx + k * 2; if (i >= hr.time.length) break;
+      hours += `<div><div class="h">${hm(hr.time[i])}</div><div class="i">${wIcon(hr.weather_code[i], hr.is_day[i])}</div><div class="t">${Math.round(hr.temperature_2m[i])}°</div></div>`;
+    }
+    const fmtDow = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
+    let days = '';
+    for (let i = 1; i < dly.time.length; i++) {
+      days += `<div><div class="d">${fmtDow.format(new Date(dly.time[i] + 'T12:00'))}</div><div class="i">${wIcon(dly.weather_code[i])}</div>` +
+        `<div class="t">${Math.round(dly.temperature_2m_max[i])}° <span>${Math.round(dly.temperature_2m_min[i])}°</span></div></div>`;
+    }
+    $('wBody').innerHTML = `
+      <div class="w-now">
+        <div class="w-icon">${wIcon(c.weather_code, c.is_day)}</div>
+        <div class="w-temp">${Math.round(c.temperature_2m)}°</div>
+        <div>
+          <div class="w-desc">${wDesc(c.weather_code)}</div>
+          <div class="w-meta">Odczuwalna ${Math.round(c.apparent_temperature)}° · ${Math.round(dly.temperature_2m_max[0])}°/${Math.round(dly.temperature_2m_min[0])}°<br>
+          💧 ${c.relative_humidity_2m}% · 💨 ${Math.round(c.wind_speed_10m)} km/h<br>
+          ☔ ${dly.precipitation_probability_max[0] ?? 0}%<br>🌅 ${hm(dly.sunrise[0])} · 🌇 ${hm(dly.sunset[0])}</div>
+        </div>
+      </div>
+      <div class="w-hours">${hours}</div>
+      <div class="w-days">${days}</div>`;
+    const t = new Date();
+    $('wUpd').textContent = (stale ? '⚠ ' : '') + pad(t.getHours()) + ':' + pad(t.getMinutes());
+  }
+
+  /* ---------- MINUTNIK ---------- */
+  const ring = $('ring'), C = 2 * Math.PI * 52;
+  ring.style.strokeDasharray = C;
+  let total = store.get('tmin', 25) * 60, endAt = null, remaining = total, timerId = null;
+  function fmtT(s) { s = Math.max(0, Math.ceil(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s % 60); }
+  function drawTimer() {
+    $('tText').textContent = fmtT(remaining);
+    ring.style.strokeDashoffset = C * (1 - remaining / total);
+  }
+  function beep() {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      [0, .35, .7].forEach(off => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(.0001, ac.currentTime + off);
+        g.gain.exponentialRampToValueAtTime(.3, ac.currentTime + off + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + off + .3);
+        o.start(ac.currentTime + off); o.stop(ac.currentTime + off + .32);
+      });
+    } catch {}
+  }
+  function stepTimer() {
+    remaining = (endAt - Date.now()) / 1000;
+    if (remaining <= 0) {
+      remaining = 0; clearInterval(timerId); timerId = null; endAt = null;
+      $('timer').classList.add('done'); $('tStart').textContent = 'Start'; beep();
+    }
+    drawTimer();
+  }
+  $('tStart').onclick = () => {
+    $('timer').classList.remove('done');
+    if (timerId) { clearInterval(timerId); timerId = null; endAt = null; $('tStart').textContent = 'Start'; return; }
+    if (remaining <= 0) remaining = total;
+    endAt = Date.now() + remaining * 1000;
+    timerId = setInterval(stepTimer, 250); $('tStart').textContent = 'Pauza';
+  };
+  $('tReset').onclick = () => {
+    clearInterval(timerId); timerId = null; endAt = null; remaining = total;
+    $('timer').classList.remove('done'); $('tStart').textContent = 'Start'; drawTimer();
+  };
+  $('presets').querySelectorAll('[data-min]').forEach(b => {
+    b.classList.toggle('active', +b.dataset.min * 60 === total);
+    b.onclick = () => {
+      $('presets').querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === b));
+      total = +b.dataset.min * 60; store.set('tmin', +b.dataset.min);
+      $('tReset').onclick();
+    };
+  });
+
+  /* ---------- ZADANIA ---------- */
+  let todos = store.get('todos', [
+    { t: 'Dotknij zadania, aby je odhaczyć', d: false },
+    { t: 'Usuń przyciskiem ×', d: false }
+  ]);
+  const esc = (s) => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function renderTodos() {
+    $('todoList').innerHTML = todos.length
+      ? todos.map((x, i) => `<li class="${x.d ? 'done' : ''}" data-i="${i}"><span class="box">${x.d ? '✓' : ''}</span><span class="txt">${esc(x.t)}</span><button class="del" data-del="${i}" aria-label="Usuń">×</button></li>`).join('')
+      : '<div class="empty">Brak zadań 🎉</div>';
+    const open = todos.filter(x => !x.d).length;
+    $('todoCount').textContent = todos.length ? `${open}/${todos.length}` : '';
+    store.set('todos', todos);
+  }
+  $('todoList').onclick = (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) { todos.splice(+del.dataset.del, 1); return renderTodos(); }
+    const li = e.target.closest('li');
+    if (li) { const x = todos[+li.dataset.i]; x.d = !x.d; renderTodos(); }
+  };
+  $('todoForm').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('todoInput').value.trim();
+    if (v) { todos.unshift({ t: v, d: false }); $('todoInput').value = ''; renderTodos(); }
+    $('todoInput').blur();
+  };
+
+  /* ---------- START ---------- */
+  tickClock(); setInterval(tickClock, 1000);
+  drawTimer(); renderTodos();
+  loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

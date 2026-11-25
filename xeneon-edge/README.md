@@ -28,3 +28,26 @@ pół ekranu (2 rzędy) i pionowo 720×2560.
 2. W iCUE → Xeneon Edge → dodaj widget **Strona WWW / URL** (iFrame) i wklej adres.
    Możesz też przeciągnąć okno przeglądarki na Edge i włączyć tryb pełnoekranowy (F11)
    lub tryb kiosku: `msedge --kiosk "URL" --edge-kiosk-type=fullscreen`.
+
+---
+
+# Discord: `discord.html`
+
+Panel serwera Discord na cały ekran Edge'a:
+
+- nazwa serwera, liczba osób online i na kanałach głosowych, przycisk **Dołącz**
+- **kanały głosowe**: kto siedzi na którym kanale, ikonki wyciszenia/ogłuszenia
+- **członkowie online**: avatar, status (online/zaraz wracam/nie przeszkadzać), w co gra; filtry *Wszyscy / W grze / Na głosowym*
+- odświeżanie co 60 s (`?refresh=30` zmienia interwał, min. 30 s)
+
+## Konfiguracja
+
+1. Discord → **Ustawienia serwera → Widget → Włącz widget serwera** (opcjonalnie wybierz kanał zaproszenia, wtedy działa przycisk *Dołącz*).
+2. Skopiuj **ID serwera** z tej samej strony.
+3. Otwórz `discord.html?guild=TWOJE_ID`.
+
+Bez `?guild=` strona działa w trybie demo z przykładowymi danymi.
+
+> Strona korzysta z publicznego widgetu Discorda (`widget.json`), więc nie wymaga logowania ani bota,
+> ale nie pokazuje wiadomości tekstowych i nie pozwala sterować własnym mikrofonem. To wymagałoby
+> lokalnej aplikacji z Discord RPC.

@@ -51,3 +51,29 @@ Bez `?guild=` strona działa w trybie demo z przykładowymi danymi.
 > Strona korzysta z publicznego widgetu Discorda (`widget.json`), więc nie wymaga logowania ani bota,
 > ale nie pokazuje wiadomości tekstowych i nie pozwala sterować własnym mikrofonem. To wymagałoby
 > lokalnej aplikacji z Discord RPC.
+
+---
+
+# Muzyka: `music/`
+
+Odtwarzacz „teraz gra” na cały ekran Edge'a: duża okładka, tytuł, wykonawca, album i źródło,
+pasek postępu z przewijaniem dotykiem, przyciski losowo / poprzedni / odtwórz-pauza / następny / powtarzanie.
+Tło i poświata dopasowują kolory do okładki. Gdy muzyka gra w kilku aplikacjach naraz,
+w prawym górnym rogu można przełączać źródło.
+
+Działa z każdą aplikacją obsługującą systemowe sterowanie multimediami Windows:
+**Spotify, Apple Music, iTunes, TIDAL, Deezer, Amazon Music, YouTube Music / SoundCloud w przeglądarce**, foobar2000, VLC…
+
+## Uruchomienie (Windows 10/11, Python 3.9+)
+
+1. Zainstaluj Pythona z python.org (zaznacz *Add python.exe to PATH*).
+2. Kliknij dwukrotnie `music/start.bat`. Zainstaluje zależności (`winrt-*`) i uruchomi pomocnika w tle.
+3. W iCUE dodaj widget strony WWW z adresem **`http://localhost:5577/`**.
+
+Autostart: skrót do `start.bat` wrzuć do folderu `shell:startup` (Win+R → `shell:startup`).
+
+Pomocnik nasłuchuje tylko na `127.0.0.1` (niedostępny z sieci). Port zmienisz argumentem:
+`python music_server.py 6000`. Jeśli strona jest otwierana z innego miejsca, podaj adres API:
+`index.html?api=http://localhost:6000`.
+
+Bez działającego pomocnika strona pokazuje tryb demo.

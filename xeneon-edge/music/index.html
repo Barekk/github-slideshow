@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Edge Music</title>
+<style>
+  :root {
+    --c1: #2a3a8f;
+    --c2: #0fa3a3;
+    --text: #ffffff;
+    --muted: rgba(255,255,255,.68);
+    --track: rgba(255,255,255,.18);
+    --pad: clamp(16px, 4.4vh, 48px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #05060a; color: var(--text);
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; padding: 0; }
+
+  /* TŁO: rozmyta okładka + kolory z okładki */
+  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .bg .tint {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(60% 120% at 55% 40%, color-mix(in srgb, var(--c2) 75%, transparent), transparent 70%),
+      radial-gradient(50% 120% at 100% 80%, color-mix(in srgb, var(--c1) 80%, transparent), transparent 70%),
+      linear-gradient(115deg, color-mix(in srgb, var(--c1) 60%, #05060a) 0%, #05060a 100%);
+    transition: background 1.2s ease;
+  }
+  .bg img { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(90px) saturate(1.6); opacity: .45; transition: opacity 1s; }
+  .bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,.05) 40%, rgba(0,0,0,.25)); }
+  .bg .sheen { position: absolute; inset: 0; background: linear-gradient(163deg, transparent 52%, rgba(255,255,255,.05) 52.2%, transparent 80%); }
+
+  #app {
+    position: relative; z-index: 1; height: 100vh; width: 100vw; padding: var(--pad);
+    display: grid; grid-template-columns: auto 1fr; gap: calc(var(--pad) * 1.3); align-items: center;
+  }
+  @media (orientation: portrait) {
+    #app { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 5vh; }
+    .art-wrap { width: 100%; height: auto !important; }
+    .info { padding-top: 2vh; height: auto !important; flex: none; }
+    .art-wrap { max-width: none !important; }
+    .topbar { position: static !important; justify-content: space-between; margin-bottom: 4vh; }
+  }
+
+  /* OKŁADKA */
+  .art-wrap { height: calc(100vh - var(--pad) * 2); max-width: 46vw; aspect-ratio: 1; position: relative; }
+  .art {
+    width: 100%; height: 100%; border-radius: clamp(10px, 1.6vh, 18px); overflow: hidden; position: relative;
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.08);
+    background: linear-gradient(135deg, var(--c1), var(--c2));
+    transform: scale(.97); transition: transform .5s cubic-bezier(.2,.8,.2,1);
+  }
+  body.playing .art { transform: scale(1); }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .6s; }
+  .art .ph { position: absolute; inset: 0; display: grid; place-items: center; }
+  .art .ph svg { width: 34%; height: 34%; opacity: .55; }
+  .art-glow { position: absolute; inset: 8% 8% -6%; z-index: -1; border-radius: 30px; filter: blur(40px); opacity: .6; background: var(--c2); transition: background 1.2s; }
+
+  /* INFO */
+  .info { min-width: 0; display: flex; flex-direction: column; justify-content: center; height: 100%; position: relative; }
+  .title {
+    font-size: clamp(28px, 11vh, 96px); font-weight: 700; line-height: 1.05; letter-spacing: -.01em;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    text-shadow: 0 2px 20px rgba(0,0,0,.25);
+  }
+  .artist { font-size: clamp(18px, 5.4vh, 46px); font-weight: 600; margin-top: 1.4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .album { font-size: clamp(13px, 3vh, 26px); color: var(--muted); margin-top: .8vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .progress { margin-top: 5vh; display: grid; grid-template-columns: auto 1fr auto; gap: 1.6vw; align-items: center; }
+  .time { font-size: clamp(12px, 2.6vh, 22px); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
+  .time.r { text-align: right; }
+  .bar { position: relative; height: 44px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+  .bar.off { pointer-events: none; }
+  .bar .rail { position: absolute; left: 0; right: 0; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 40%, #fff), #fff); }
+  .bar .knob { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fff; transform: translateX(-50%) scale(0); transition: transform .15s; box-shadow: 0 2px 10px rgba(0,0,0,.4); left: 0; }
+  .bar:hover .knob, .bar.drag .knob { transform: translateX(-50%) scale(1); }
+  .bar.drag .rail { height: 10px; }
+
+  .controls { margin-top: 3.5vh; display: flex; align-items: center; justify-content: center; gap: clamp(20px, 5vw, 110px); }
+  .ctl { flex: none; aspect-ratio: 1; width: clamp(44px, 9vh, 72px); height: clamp(44px, 9vh, 72px); display: grid; place-items: center; border-radius: 50%; opacity: .9; transition: opacity .2s, transform .1s, background .2s; position: relative; }
+  .ctl svg { width: 52%; height: 52%; }
+  .ctl:active { transform: scale(.9); background: rgba(255,255,255,.12); }
+  .ctl.dim { opacity: .35; }
+  .ctl.disabled { opacity: .15; pointer-events: none; }
+  .ctl.on { opacity: 1; color: #fff; }
+  .ctl.on::after { content: ""; position: absolute; bottom: 4%; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .ctl .badge1 { position: absolute; font-size: 11px; font-weight: 800; top: 22%; right: 22%; }
+  .play { width: clamp(64px, 14vh, 112px); height: clamp(64px, 14vh, 112px); background: #fff; color: #111; opacity: 1; box-shadow: 0 10px 40px -8px rgba(0,0,0,.6); }
+  .play:active { background: #e6e6e6; }
+  .play svg { width: 40%; height: 40%; }
+
+  .topbar { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 12px; }
+  .clock { font-size: clamp(14px, 3.2vh, 26px); font-weight: 600; font-variant-numeric: tabular-nums; opacity: .85; }
+  .src { display: flex; gap: 8px; }
+  .chip { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 99px; font-size: clamp(12px, 2.3vh, 17px); font-weight: 700; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(10px); }
+  .chip.active { background: rgba(255,255,255,.92); color: #111; }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--dotc, #fff); }
+
+  .idle .title { opacity: .9; }
+  .banner { position: fixed; z-index: 3; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(20,16,6,.85); border: 1px solid #5a4a1f; color: #f5d27a; padding: 8px 16px; border-radius: 12px; font-size: 14px; max-width: 92vw; text-align: center; backdrop-filter: blur(8px); }
+  .banner code { background: rgba(0,0,0,.4); padding: 1px 6px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="bg"><img id="bgImg" alt=""><div class="tint"></div><div class="sheen"></div></div>
+
+<main id="app">
+  <div class="art-wrap">
+    <div class="art-glow"></div>
+    <div class="art" id="art">
+      <div class="ph"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 18V5l12-2v13a3 3 0 1 1-2-2.8V7.1l-8 1.4V18a3 3 0 1 1-2-2.8z"/></svg></div>
+      <img id="artImg" alt="" style="opacity:0">
+    </div>
+  </div>
+
+  <section class="info">
+    <div class="topbar"><div class="src" id="src"></div><div class="clock" id="clock"></div></div>
+    <div class="title" id="title">Edge Music</div>
+    <div class="artist" id="artist">Łączenie…</div>
+    <div class="album" id="album"></div>
+
+    <div class="progress">
+      <span class="time" id="tPos">0:00</span>
+      <div class="bar" id="bar"><div class="rail"><div class="fill" id="fill"></div></div><div class="knob" id="knob"></div></div>
+      <span class="time r" id="tDur">0:00</span>
+    </div>
+
+    <div class="controls">
+      <button class="ctl dim" id="bShuffle" aria-label="Losowo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c2 0 3.3 1 4.4 2.7l2.2 3.6c1.1 1.7 2.4 2.7 4.4 2.7H21"/><path d="M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H21"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3"/></svg>
+      </button>
+      <button class="ctl" id="bPrev" aria-label="Poprzedni">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.5v13a1 1 0 0 1-1.5.9L9 13.2a1.4 1.4 0 0 1 0-2.4l9.5-6.2A1 1 0 0 1 20 5.5z"/></svg>
+      </button>
+      <button class="ctl play" id="bPlay" aria-label="Odtwórz / pauza"></button>
+      <button class="ctl" id="bNext" aria-label="Następny">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.5v13a1 1 0 0 0 1.5.9l9.5-6.2a1.4 1.4 0 0 0 0-2.4L5.5 4.6A1 1 0 0 0 4 5.5z"/></svg>
+      </button>
+      <button class="ctl dim" id="bRepeat" aria-label="Powtarzanie">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>
+        <span class="badge1" id="rep1" hidden>1</span>
+      </button>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const API = params.get('api') || (location.protocol.startsWith('http') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? '' : 'http://localhost:5577');
+  const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.5.9l12-7.4a1 1 0 0 0 0-1.8l-12-7.4A1 1 0 0 0 7 4.6z"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>';
+  const APP_COLORS = { 'Spotify': '#1ed760', 'Apple Music': '#fa2d48', 'iTunes': '#fb5bc5', 'TIDAL': '#ffffff', 'Deezer': '#a238ff', 'YouTube Music': '#ff0033', 'SoundCloud': '#ff5500', 'Amazon Music': '#25d1da' };
+
+  const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = pad(s % 60); return h ? `${h}:${pad(m)}:${x}` : `${m}:${x}`; };
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  let state = null, stateAt = 0, demo = false, dragging = false, lastArt = null, failCount = 0;
+
+  /* ---------- DEMO (gdy pomocnik nie działa) ---------- */
+  const DEMO_ART = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a88"/><stop offset=".45" stop-color="#6a3fb5"/><stop offset="1" stop-color="#0b1a4a"/></linearGradient><radialGradient id="s" cx=".5" cy=".62" r=".35"><stop offset="0" stop-color="#7ff6ff"/><stop offset="1" stop-color="#7ff6ff" stop-opacity="0"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="200" cy="250" r="140" fill="url(#s)"/><path d="M0 300 Q100 270 200 300 T400 290 V400 H0z" fill="#081235" opacity=".8"/><circle cx="200" cy="215" r="46" fill="#bff9ff" opacity=".9"/><g fill="#fff" opacity=".8"><circle cx="60" cy="70" r="2"/><circle cx="320" cy="60" r="1.5"/><circle cx="280" cy="130" r="2.5"/><circle cx="110" cy="150" r="1.5"/><circle cx="350" cy="200" r="2"/></g><text x="30" y="50" fill="#fff" font-family="sans-serif" font-size="16" letter-spacing="5" font-weight="700">AURORA</text></svg>`);
+  function demoState() {
+    return { active: true, demo: true, source: 'Demo', title: 'Northern Lights', artist: 'Aurora Drive', album: 'Midnight Signals', playing: true, position: 78, duration: 204, seekable: true, shuffle: false, repeat: 'none', can: { next: true, prev: true, shuffle: true, repeat: true }, art: DEMO_ART, sessions: [{ id: 'demo', name: 'Demo' }], app: 'demo' };
+  }
+
+  /* ---------- POBIERANIE STANU ---------- */
+  async function poll() {
+    try {
+      const r = await fetch(API + '/api/state', { cache: 'no-store' });
+      const s = await r.json();
+      failCount = 0;
+      if (demo) { demo = false; banner(''); }
+      apply(s);
+    } catch (e) {
+      if (++failCount >= 2 && !demo) {
+        demo = true; apply(demoState());
+        banner('Tryb demo: uruchom <code>start.bat</code> (pomocnik Edge Music) i otwórz <code>http://localhost:5577</code>');
+      }
+    }
+  }
+
+  function apply(s) {
+    state = s; stateAt = performance.now();
+    document.body.classList.toggle('idle', !s.active);
+    document.body.classList.toggle('playing', !!(s.active && s.playing));
+    if (!s.active) {
+      $('title').textContent = 'Nic nie gra';
+      $('artist').textContent = 'Włącz muzykę w Spotify, Apple Music, TIDAL, Deezer lub w przeglądarce';
+      $('album').textContent = '';
+      setArt(null); renderSources(s); renderControls(s); renderProgress();
+      return;
+    }
+    $('title').textContent = s.title || 'Bez tytułu';
+    $('artist').textContent = s.artist || '';
+    $('album').textContent = [s.album, s.source].filter(Boolean).join(' · ');
+    setArt(s.art ? (s.art.startsWith('data:') ? s.art : API + s.art) : null);
+    renderSources(s); renderControls(s); renderProgress();
+  }
+
+  /* ---------- OKŁADKA I KOLORY ---------- */
+  function setArt(url) {
+    if (url === lastArt) return;
+    lastArt = url;
+    const img = $('artImg');
+    if (!url) { img.style.opacity = 0; $('bgImg').style.opacity = 0; return; }
+    const pre = new Image(); pre.crossOrigin = 'anonymous';
+    pre.onload = () => {
+      if (lastArt !== url) return;
+      img.src = url; img.style.opacity = 1;
+      $('bgImg').src = url; $('bgImg').style.opacity = .45;
+      extractColors(pre);
+    };
+    pre.onerror = () => { img.style.opacity = 0; };
+    pre.src = url;
+  }
+  function extractColors(img) {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 24;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data;
+      const buckets = {};
+      for (let i = 0; i < d.length; i += 4) {
+        const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), sat = max ? (max - min) / max : 0, lum = max / 255;
+        if (lum < .12 || lum > .97) continue;
+        const k = `${r >> 5},${g >> 5},${b >> 5}`;
+        const w = .3 + sat * 2;
+        const o = buckets[k] || (buckets[k] = { r: 0, g: 0, b: 0, w: 0, s: 0 });
+        o.r += r * w; o.g += g * w; o.b += b * w; o.w += w; o.s += sat * w;
+      }
+      const list = Object.values(buckets).sort((a, b) => b.w - a.w);
+      if (!list.length) return;
+      const col = (o) => `rgb(${Math.round(o.r / o.w)},${Math.round(o.g / o.w)},${Math.round(o.b / o.w)})`;
+      const primary = list[0];
+      const second = list.find(o => o !== primary && Math.abs(o.r / o.w - primary.r / primary.w) + Math.abs(o.g / o.w - primary.g / primary.w) + Math.abs(o.b / o.w - primary.b / primary.w) > 90) || list[1] || primary;
+      document.documentElement.style.setProperty('--c1', col(second));
+      document.documentElement.style.setProperty('--c2', col(primary));
+      document.querySelector('.art-glow').style.background = col(primary);
+    } catch (e) { /* obraz z innego źródła — zostają domyślne kolory */ }
+  }
+
+  /* ---------- ŹRÓDŁA ---------- */
+  function renderSources(s) {
+    const list = s.sessions || [];
+    $('src').innerHTML = list.map(x => `<button class="chip${x.id === s.app ? ' active' : ''}" data-id="${encodeURIComponent(x.id)}" style="--dotc:${APP_COLORS[x.name] || '#fff'}"><i></i>${x.name}</button>`).join('');
+  }
+  $('src').onclick = (e) => {
+    const b = e.target.closest('.chip'); if (!b || demo) return;
+    send('select', decodeURIComponent(b.dataset.id));
+  };
+
+  /* ---------- PRZYCISKI ---------- */
+  function renderControls(s) {
+    const can = (s && s.can) || {};
+    $('bPlay').innerHTML = s && s.playing ? ICON_PAUSE : ICON_PLAY;
+    $('bNext').classList.toggle('disabled', !s.active || !can.next);
+    $('bPrev').classList.toggle('disabled', !s.active || !can.prev);
+    const sh = $('bShuffle'); sh.classList.toggle('disabled', !s.active || !can.shuffle || s.shuffle == null);
+    sh.classList.toggle('on', !!s.shuffle); sh.classList.toggle('dim', !s.shuffle);
+    const rp = $('bRepeat'); rp.classList.toggle('disabled', !s.active || !can.repeat || s.repeat == null);
+    rp.classList.toggle('on', s.repeat === 'list' || s.repeat === 'track'); rp.classList.toggle('dim', !(s.repeat === 'list' || s.repeat === 'track'));
+    $('rep1').hidden = s.repeat !== 'track';
+  }
+
+  async function send(cmd, value) {
+    if (demo) return demoCmd(cmd, value);
+    try {
+      await fetch(API + '/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd, value }) });
+    } catch (e) {}
+    setTimeout(poll, 150); setTimeout(poll, 700);
+  }
+  function demoCmd(cmd, value) {
+    const s = { ...state, position: curPos() };
+    if (cmd === 'toggle') s.playing = !s.playing;
+    if (cmd === 'next' || cmd === 'prev') s.position = 0;
+    if (cmd === 'shuffle') s.shuffle = !s.shuffle;
+    if (cmd === 'repeat') s.repeat = { none: 'list', list: 'track', track: 'none' }[s.repeat];
+    if (cmd === 'seek') s.position = value;
+    apply(s);
+  }
+  $('bPlay').onclick = () => {
+    if (state && state.active) { state.position = curPos(); state.playing = !state.playing; stateAt = performance.now(); renderControls(state); document.body.classList.toggle('playing', state.playing); }
+    send('toggle');
+  };
+  $('bNext').onclick = () => send('next');
+  $('bPrev').onclick = () => send('prev');
+  $('bShuffle').onclick = () => send('shuffle');
+  $('bRepeat').onclick = () => send('repeat');
+
+  /* ---------- POSTĘP + PRZEWIJANIE ---------- */
+  function curPos() {
+    if (!state || !state.active) return 0;
+    let p = state.position || 0;
+    if (state.playing) p += (performance.now() - stateAt) / 1000;
+    if (state.duration) {
+      if (demo && p >= state.duration) { state.position = 0; stateAt = performance.now(); p = 0; }
+      p = Math.min(p, state.duration);
+    }
+    return p;
+  }
+  function drawProgress(pos) {
+    const dur = (state && state.duration) || 0;
+    const pct = dur ? (pos / dur) * 100 : 0;
+    $('fill').style.width = pct + '%'; $('knob').style.left = pct + '%';
+    $('tPos').textContent = fmt(pos); $('tDur').textContent = dur ? fmt(dur) : '–:––';
+  }
+  function renderProgress() {
+    $('bar').classList.toggle('off', !(state && state.active && state.seekable));
+    if (!dragging) drawProgress(curPos());
+  }
+  const bar = $('bar');
+  const posFromEvent = (e) => { const r = bar.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (state.duration || 0); };
+  let dragPos = 0;
+  bar.addEventListener('pointerdown', (e) => { if (!state || !state.seekable) return; dragging = true; bar.classList.add('drag'); bar.setPointerCapture(e.pointerId); dragPos = posFromEvent(e); drawProgress(dragPos); });
+  bar.addEventListener('pointermove', (e) => { if (!dragging) return; dragPos = posFromEvent(e); drawProgress(dragPos); });
+  const endDrag = () => {
+    if (!dragging) return; dragging = false; bar.classList.remove('drag');
+    state.position = dragPos; stateAt = performance.now();
+    send('seek', dragPos);
+  };
+  bar.addEventListener('pointerup', endDrag); bar.addEventListener('pointercancel', endDrag);
+
+  function frame() { if (!dragging) drawProgress(curPos()); requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+
+  /* ---------- ZEGAR / BANER ---------- */
+  function tick() { const n = new Date(); $('clock').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes()); }
+  function banner(html) {
+    let b = document.querySelector('.banner');
+    if (!html) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement('div'); b.className = 'banner'; document.body.appendChild(b); }
+    b.innerHTML = html;
+  }
+
+  tick(); setInterval(tick, 5000);
+  renderControls({ active: false });
+  poll(); setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>

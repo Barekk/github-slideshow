@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge Helper: Discord</title>
+<style>
+  :root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #eceef2; --muted: #9aa1b0; --accent: #5865f2; --ok: #23a55a; --bad: #f23f43; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin-bottom: 18px; }
+  .status { display: flex; align-items: center; gap: 14px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .status.ok .dot { background: var(--ok); } .status.bad .dot { background: var(--bad); } .status.wait .dot { background: #f0b232; }
+  .status b { font-size: 18px; }
+  .status img { width: 44px; height: 44px; border-radius: 50%; }
+  .err { color: #ff8a8d; margin-top: 10px; font-size: 14px; }
+  ol { padding-left: 22px; margin: 0; } ol li { margin: 8px 0; }
+  code { background: #0b0d11; border: 1px solid var(--line); padding: 2px 7px; border-radius: 6px; font-size: 14px; }
+  a { color: #8ea1ff; }
+  label { display: block; font-weight: 600; margin: 14px 0 6px; }
+  input { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: #0b0d11; color: var(--text); font: inherit; }
+  input:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+  button { font: inherit; font-weight: 700; padding: 12px 20px; border-radius: 10px; border: 0; cursor: pointer; background: var(--line); color: var(--text); }
+  button.primary { background: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .copy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Discord na Xeneon Edge</h1>
+  <p class="sub">Logowanie na Twoje konto przez aplikację Discord na tym komputerze (oficjalne Discord RPC, tak jak Stream Deck).</p>
+
+  <div class="card">
+    <div class="status" id="status"><span class="dot"></span><div><b id="stTitle">Sprawdzanie…</b><div class="hint" id="stHint"></div></div></div>
+    <div class="err" id="stErr" hidden></div>
+    <div class="row">
+      <button class="primary" id="login" hidden>Zaloguj przez Discord</button>
+      <button id="logout" hidden>Wyloguj</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">1. Utwórz własną aplikację Discord (jednorazowo)</h2>
+    <ol>
+      <li>Otwórz <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">discord.com/developers/applications</a> i kliknij <b>New Application</b> (nazwa dowolna, np. „Xeneon Edge”).</li>
+      <li>Wejdź w zakładkę <b>OAuth2</b>. Skopiuj <b>Client ID</b>, kliknij <b>Reset Secret</b> i skopiuj <b>Client Secret</b>.</li>
+      <li>W tej samej zakładce, w sekcji <b>Redirects</b>, dodaj adres i zapisz zmiany (<b>Save Changes</b>):
+        <div class="copy" style="margin-top:6px"><code id="redir">http://127.0.0.1:5577/discord/callback</code><button id="copyRedir" type="button">Kopiuj</button></div>
+      </li>
+    </ol>
+    <p class="hint">Aplikacja jest tylko Twoja. Discord pozwala jej właścicielowi korzystać z RPC bez weryfikacji.</p>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">2. Wklej dane aplikacji</h2>
+    <form id="cfg" autocomplete="off">
+      <label for="cid">Client ID</label>
+      <input id="cid" inputmode="numeric" placeholder="np. 1234567890123456789" required>
+      <label for="secret">Client Secret</label>
+      <input id="secret" type="password" placeholder="zostaw puste, żeby nie zmieniać">
+      <p class="hint">Dane i token logowania zapisywane są tylko na tym komputerze, obok pomocnika (discord_config.json, discord_token.json).</p>
+      <div class="row"><button class="primary" type="submit">Zapisz</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0">3. Zaloguj się</h2>
+    <p style="margin:0">Kliknij <b>Zaloguj przez Discord</b> (tutaj albo w widgecie na Edge). W aplikacji Discord pojawi się okno <b>Autoryzuj</b>: zatwierdź je.
+    Widget pokaże Twój profil, kanał głosowy, przyciski wyciszenia i rozłączenia oraz powiadomienia.</p>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const STATUS = {
+    starting: ['wait', 'Uruchamianie…', ''],
+    not_configured: ['bad', 'Brak konfiguracji', 'Wykonaj kroki 1 i 2 poniżej.'],
+    no_discord: ['bad', 'Discord nie działa', 'Uruchom aplikację Discord na tym komputerze.'],
+    needs_login: ['wait', 'Nie zalogowano', 'Kliknij „Zaloguj przez Discord”.'],
+    authorizing: ['wait', 'Czekam na zatwierdzenie…', 'Zatwierdź okno „Autoryzuj” w aplikacji Discord.'],
+    connected: ['ok', 'Zalogowano', ''],
+    error: ['bad', 'Błąd', '']
+  };
+  let filled = false;
+  async function post(cmd, value) {
+    const r = await fetch('/api/discord', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd, value }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    return j;
+  }
+  async function refresh() {
+    try {
+      const s = await (await fetch('/api/discord', { cache: 'no-store' })).json();
+      const [cls, title, hint] = STATUS[s.status] || STATUS.error;
+      $('status').className = 'status ' + cls;
+      $('stTitle').textContent = s.status === 'connected' && s.user ? 'Zalogowano jako ' + s.user.name : title;
+      $('stHint').textContent = s.status === 'connected' ? (s.voice ? 'Na kanale: ' + s.voice.name : 'Nie jesteś na kanale głosowym') : hint;
+      const old = $('status').querySelector('img'); if (old) old.remove();
+      if (s.status === 'connected' && s.user && s.user.avatar) { const img = document.createElement('img'); img.src = s.user.avatar; img.alt = ''; img.onerror = () => img.remove(); $('status').insertBefore(img, $('status').children[1]); }
+      $('stErr').hidden = !s.error; $('stErr').textContent = s.error || '';
+      $('login').hidden = !(s.status === 'needs_login' || (s.status === 'error' && s.configured));
+      $('logout').hidden = s.status !== 'connected';
+      $('redir').textContent = s.redirect_uri;
+      if (!filled) { $('cid').value = s.client_id || ''; filled = true; }
+    } catch (e) {
+      $('status').className = 'status bad'; $('stTitle').textContent = 'Pomocnik nie odpowiada'; $('stHint').textContent = '';
+    }
+  }
+  $('cfg').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await post('config', { client_id: $('cid').value, client_secret: $('secret').value }); $('secret').value = ''; }
+    catch (err) { alert(err.message); }
+    setTimeout(refresh, 800);
+  };
+  $('login').onclick = async () => { try { await post('login'); } catch (err) { alert(err.message); } setTimeout(refresh, 300); };
+  $('logout').onclick = async () => { await post('logout').catch(() => {}); setTimeout(refresh, 500); };
+  $('copyRedir').onclick = () => navigator.clipboard && navigator.clipboard.writeText($('redir').textContent);
+  refresh(); setInterval(refresh, 1500);
+})();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-"""Edge Music — lokalny pomocnik dla widgetu muzycznego Xeneon Edge.
+"""Edge Helper (Edge Music) — lokalny pomocnik dla widgetow Xeneon Edge.
 
 Czyta "teraz odtwarzane" z systemowego sterowania multimediami Windows
 (System Media Transport Controls), więc działa z każdą aplikacją, która je
@@ -10,6 +10,12 @@ Serwuje stronę widgetu i proste API, tylko na 127.0.0.1:
     GET  /api/state    -> JSON z aktualnym utworem
     GET  /art?v=...    -> okładka
     POST /api/cmd      -> {"cmd": "toggle|next|prev|shuffle|repeat|seek|select|volume|mute", "value": ...}
+    GET  /api/discord  -> stan konta Discord (Discord RPC): profil, kanal glosowy, powiadomienia
+    POST /api/discord  -> {"cmd": "config|login|logout|mute|deaf|leave|clear_notifications", "value": ...}
+    GET  /discord      -> strona konfiguracji logowania do Discord
+
+Zadania przyjmowane sa tylko z widgetu iCUE / localhosta (sprawdzanie Origin i Host),
+zeby zwykle strony internetowe nie mogly odczytac powiadomien ani sterowac Discordem.
 
 Uruchomienie:  pip install -r requirements.txt  &&  python music_server.py [port]
 """
@@ -23,14 +29,21 @@ import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from winrt.windows.media import MediaPlaybackAutoRepeatMode as Repeat
-from winrt.windows.media.control import (
-    GlobalSystemMediaTransportControlsSessionManager as MediaManager,
-    GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
-)
-from winrt.windows.storage.streams import DataReader
+from urllib.parse import urlparse
+
+try:
+    from winrt.windows.media import MediaPlaybackAutoRepeatMode as Repeat
+    from winrt.windows.media.control import (
+        GlobalSystemMediaTransportControlsSessionManager as MediaManager,
+        GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
+    )
+    from winrt.windows.storage.streams import DataReader
+    MEDIA = True
+except ImportError:  # poza Windows (albo bez pakietow winrt) - dziala tylko Discord
+    MEDIA = False
 
 import volume  # glosnosc systemu/aplikacji (opcjonalnie: wymaga pycaw)
+from discord_rpc import DiscordRPC, RPCError
 
 HOST = "127.0.0.1"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("EDGE_MUSIC_PORT", "5577"))
@@ -49,7 +62,9 @@ async def _init_manager():
     return await MediaManager.request_async()
 
 
-MANAGER = run(_init_manager(), timeout=15)
+MANAGER = run(_init_manager(), timeout=15) if MEDIA else None
+DISCORD = DiscordRPC(LOOP)
+LOOP.call_soon_threadsafe(lambda: LOOP.create_task(DISCORD.run()))
 PREFERRED_APP = None          # wybrana ręcznie aplikacja (source_app_user_model_id)
 ART = {"key": None, "id": None, "data": None, "type": "image/jpeg"}
 
@@ -73,6 +88,8 @@ def app_name(aumid):
 
 
 def sessions():
+    if not MANAGER:
+        return []
     try:
         return list(MANAGER.get_sessions())
     except Exception:
@@ -80,6 +97,8 @@ def sessions():
 
 
 def pick_session():
+    if not MANAGER:
+        return None
     if PREFERRED_APP:
         for s in sessions():
             if s.source_app_user_model_id == PREFERRED_APP:
@@ -207,6 +226,10 @@ async def do_cmd(cmd, value=None):
     return False
 
 
+async def _discord_snapshot():
+    return DISCORD.snapshot()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -226,12 +249,39 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _allowed(self):
+        """Tylko widget iCUE / strony z localhosta; blokuje zwykle strony WWW i DNS rebinding."""
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+        if host not in ("127.0.0.1", "localhost"):
+            return False
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if not origin or origin == "null":
+            return True
+        u = urlparse(origin)
+        if u.scheme in ("http", "https"):
+            return u.hostname in ("127.0.0.1", "localhost")
+        return True  # file://, qrc:// itp. (widget iCUE)
+
     def do_OPTIONS(self):
+        if not self._allowed():
+            return self._send(403, {"error": "forbidden"})
         self._send(204, b"")
+
+    def _page(self, name):
+        with open(os.path.join(HERE, name), "rb") as f:
+            return self._send(200, f.read(), "text/html; charset=utf-8")
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        if not self._allowed():
+            return self._send(403, {"error": "forbidden"})
         try:
+            if path in ("/discord", "/discord/"):
+                return self._page("discord_setup.html")
+            if path == "/discord/callback":
+                return self._send(200, "<meta charset=utf-8><p>Edge Helper: mozesz zamknac to okno.</p>", "text/html; charset=utf-8")
+            if path == "/api/discord":
+                return self._send(200, run(_discord_snapshot()))
             if path in ("/", "/index.html"):
                 with open(os.path.join(HERE, "index.html"), "rb") as f:
                     return self._send(200, f.read(), "text/html; charset=utf-8")
@@ -246,7 +296,20 @@ class Handler(BaseHTTPRequestHandler):
             self._send(500, {"error": str(e)})
 
     def do_POST(self):
-        if self.path.split("?")[0] != "/api/cmd":
+        path = self.path.split("?")[0]
+        if not self._allowed():
+            return self._send(403, {"error": "forbidden"})
+        if path == "/api/discord":
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                req = json.loads(self.rfile.read(n) or b"{}")
+                ok = run(DISCORD.command(req.get("cmd"), req.get("value")), timeout=15)
+                return self._send(200, {"ok": bool(ok)})
+            except RPCError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+        if path != "/api/cmd":
             return self._send(404, {"error": "not found"})
         try:
             n = int(self.headers.get("Content-Length") or 0)
@@ -258,5 +321,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Edge Music: http://localhost:{PORT}/  (Ctrl+C aby zakończyć)")
+    print(f"Edge Helper: http://127.0.0.1:{PORT}/  |  Discord: http://127.0.0.1:{PORT}/discord  (Ctrl+C aby zakonczyc)")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

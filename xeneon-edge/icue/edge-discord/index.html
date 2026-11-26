@@ -26,6 +26,7 @@
           <div class="srv-name" id="srvName">Discord</div>
           <div class="srv-sub" id="srvSub">Ładowanie…</div>
         </div>
+        <button class="viewchip" id="toAcct" hidden>Moje konto</button>
       </div>
     </div>
     <div class="stats">
@@ -56,7 +57,46 @@
     </div>
     <div class="scroll"><div class="m-grid" id="memList"></div></div>
   </section>
+
+  <!-- Moje konto (Discord RPC przez pomocnika Edge Helper) -->
+  <section class="panel acct" id="me">
+    <div class="me-top">
+      <div class="me-av" id="meAv"></div>
+      <div style="min-width:0;flex:1">
+        <div class="me-name" id="meName">Discord</div>
+        <div class="me-sub" id="meSub">Łączenie z pomocnikiem…</div>
+      </div>
+      <button class="viewchip" id="toServer" hidden>Serwer</button>
+    </div>
+    <div class="me-body" id="meBody">
+      <div class="vc-ctl" id="vcCtl">
+        <button class="vbtn" id="bMute"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9h-2z"/></svg><span>Mikrofon</span></button>
+        <button class="vbtn" id="bDeaf"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg><span>Dźwięk</span></button>
+        <button class="vbtn danger" id="bLeave"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.6 1.8a1 1 0 0 1-1.4 0L.3 13a1 1 0 0 1 0-1.4C3.4 8.7 7.5 7 12 7s8.6 1.7 11.7 4.6a1 1 0 0 1 0 1.4l-2.5 2.5a1 1 0 0 1-1.4 0c-.7-.7-1.6-1.3-2.6-1.8a1 1 0 0 1-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg><span>Rozłącz</span></button>
+      </div>
+      <div class="login-box" id="loginBox" hidden>
+        <p id="loginMsg"></p>
+        <button class="join" id="bLogin" hidden>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M19.6 5.3A17.6 17.6 0 0 0 15.3 4l-.5 1.1a16.3 16.3 0 0 0-5 0L9.3 4a17.5 17.5 0 0 0-4.4 1.3C2.2 9.4 1.4 13.4 1.8 17.3a17.7 17.7 0 0 0 5.4 2.7l1.1-1.8a11.4 11.4 0 0 1-1.8-.9l.4-.3a12.6 12.6 0 0 0 10.8 0l.4.3c-.6.3-1.2.6-1.8.9l1.1 1.8a17.6 17.6 0 0 0 5.4-2.7c.5-4.6-.8-8.5-3.2-12z"/></svg>
+          Zaloguj przez Discord
+        </button>
+        <p class="login-err" id="loginErr" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel acct" id="call">
+    <div class="label"><span id="callTitle">Kanał głosowy</span><span class="count" id="callCount"></span></div>
+    <div class="call-sub" id="callSub"></div>
+    <div class="scroll"><div class="call-grid" id="callList"></div></div>
+  </section>
+
+  <section class="panel acct" id="notif">
+    <div class="label"><span>Powiadomienia</span><button class="viewchip" id="clearNotif" hidden>Wyczyść</button></div>
+    <div class="scroll" id="notifList"></div>
+  </section>
 </main>
 <script src="app.js"></script>
+<script src="account.js"></script>
 </body>
 </html>

@@ -153,3 +153,68 @@
     #members { display: none; }
     #server { min-height: 0; gap: 18px; }
   }
+
+/* ---------- Moje konto (Discord RPC) ---------- */
+.acct { display: none; }
+body.acct-mode #server, body.acct-mode #voice, body.acct-mode #members, body.acct-mode .banner { display: none !important; }
+body.acct-mode .acct { display: flex; }
+#me { grid-area: server; gap: 18px; }
+#call { grid-area: voice; }
+#notif { grid-area: members; }
+.srv-top { position: relative; }
+.viewchip { flex: none; margin-left: auto; padding: 8px 14px; min-height: 38px; border-radius: 99px; background: var(--line); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+.viewchip:active { transform: scale(.96); }
+.me-top { display: flex; align-items: center; gap: 16px; }
+.me-av { width: 72px; height: 72px; border-radius: 50%; flex: none; background: var(--blurple); display: grid; place-items: center; overflow: hidden; font-size: 28px; font-weight: 700; position: relative; }
+.me-av img { width: 100%; height: 100%; object-fit: cover; }
+.me-name { font-size: 26px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-sub { color: var(--muted); font-size: 15px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-body { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.vc-ctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.vbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; border-radius: 18px; background: rgba(255,255,255,.06); border: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.vbtn svg { width: 34px; height: 34px; }
+.vbtn:active { transform: scale(.97); }
+.vbtn.on { background: color-mix(in srgb, var(--dnd) 22%, transparent); border-color: color-mix(in srgb, var(--dnd) 60%, transparent); color: #ff9b9d; }
+.vbtn.on svg { position: relative; }
+.vbtn.danger { color: #ff8a8d; }
+.vbtn.danger.on, .vbtn.danger:active { background: var(--dnd); color: #fff; }
+.vbtn.disabled { opacity: .35; pointer-events: none; }
+.login-box p { margin: 0 0 14px; font-size: 16px; line-height: 1.5; color: var(--muted); }
+.login-box p b { color: var(--text); }
+.login-err { color: #ff8a8d !important; font-size: 14px !important; margin-top: 12px !important; }
+.call-sub { color: var(--muted); font-size: 15px; margin: -8px 0 14px; }
+.call-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.cm { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.025); min-width: 0; }
+.cm .nm { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm .ic { display: flex; gap: 4px; color: var(--dnd); }
+.cm .ic svg { width: 18px; height: 18px; }
+.cm.speaking { background: color-mix(in srgb, var(--online) 12%, transparent); }
+.cm.speaking .av img, .cm.speaking .av .ini { box-shadow: 0 0 0 3px var(--online); }
+.nt { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.nt .av { width: 40px; height: 40px; }
+.nt .tt { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt .bd { font-size: 15px; color: var(--muted); margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.nt .tm { font-size: 12px; color: var(--muted); margin-left: auto; flex: none; }
+.nt-info { min-width: 0; flex: 1; }
+
+/* Sloty L/M/S poziome: kompaktowe konto */
+@media (orientation: landscape) and (max-aspect-ratio: 25/9) {
+  .me-av { width: 52px; height: 52px; font-size: 22px; }
+  .me-name { font-size: 20px; } .me-sub { font-size: 13px; }
+  .vbtn { min-height: 70px; font-size: 12px; gap: 4px; } .vbtn svg { width: 26px; height: 26px; }
+}
+/* S: konto + kanal, bez powiadomien */
+@media (orientation: landscape) and (max-width: 1000px) and (min-aspect-ratio: 7/5) {
+  body.acct-mode #app { grid-template-areas: "server members"; }
+  #call { grid-area: members; }
+  #notif { display: none !important; }
+  .me-top .viewchip { display: none; }
+  .vbtn span { display: none; }
+  .vbtn { min-height: 58px; }
+}
+/* Pionowy M: konto + kanal */
+@media (orientation: portrait) and (min-aspect-ratio: 3/5) {
+  #notif { display: none !important; }
+}
+
+[hidden] { display: none !important; }

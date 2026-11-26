@@ -55,9 +55,27 @@ Bez pomocnika widget działa dalej na samej wtyczce iCUE (okładka, tytuł, ster
 
 Wyłączenie: `music/uninstall-autostart.bat`. Pomocnik nasłuchuje tylko lokalnie (127.0.0.1), nie jest dostępny z sieci.
 
+## Edge Discord: logowanie na własne konto
+
+Widget Edge Discord może pokazywać **Twoje konto**: profil, kanał głosowy, na którym jesteś (kto mówi, kto jest wyciszony),
+duże przyciski **Mikrofon / Dźwięk / Rozłącz** oraz ostatnie **powiadomienia**. Używa oficjalnego Discord RPC przez aplikację
+Discord na PC (jak Stream Deck); bez tokenów konta i bez „self-botów”, więc zgodnie z regulaminem Discorda.
+
+1. Zainstaluj pomocnika (patrz wyżej, `music/install-autostart.bat`). Ten sam pomocnik obsługuje muzykę i Discord.
+2. Na komputerze otwórz **http://127.0.0.1:5577/discord** i wykonaj 3 kroki ze strony:
+   - utwórz własną aplikację na discord.com/developers/applications,
+   - skopiuj Client ID i Client Secret, dodaj Redirect `http://127.0.0.1:5577/discord/callback`,
+   - kliknij **Zaloguj przez Discord** i zatwierdź okno **Autoryzuj** w aplikacji Discord.
+3. Widget sam przełączy się na widok „Moje konto”. Jeśli w ustawieniach widgetu jest też ID serwera,
+   przyciskami **Serwer** / **Moje konto** przełączasz widoki.
+
+Dane aplikacji i token zapisywane są tylko lokalnie (`music/discord_config.json`, `music/discord_token.json`).
+Pomocnik odrzuca żądania od zwykłych stron internetowych, więc żadna strona nie odczyta Twoich powiadomień.
+
 ## Ograniczenia
 
-- Edge Discord korzysta z publicznego widgetu serwera: nie pokazuje wiadomości i nie steruje mikrofonem.
+- Widok „Serwer” w Edge Discord korzysta z publicznego widgetu serwera. Powiadomienia i sterowanie mikrofonem działają w widoku „Moje konto” (z pomocnikiem).
+- Discord RPC nie pozwala czytać ani wysyłać wiadomości; widget pokazuje tylko powiadomienia, które Discord wyświetla na PC.
 
 ---
 

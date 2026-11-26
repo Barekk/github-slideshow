@@ -1,1 +1,4 @@
 __pycache__/
+# lokalne dane logowania Discord (nigdy do repo)
+music/discord_config.json
+music/discord_token.json

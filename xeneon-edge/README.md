@@ -42,6 +42,8 @@ prosto z Windows. Gdy pomocnik działa, widget sam to wykrywa i pokazuje:
 - pozycję i długość utworu oraz pasek, który można **przeciągnąć palcem, żeby przewinąć**,
 - przyciski **losowo** i **powtarzanie** (wszystkie / jeden utwór),
 - nazwę aplikacji, z której gra muzyka (Spotify, Apple Music, TIDAL…).
+- **suwak głośności aplikacji, która gra** (np. tylko Spotify, bez ruszania głośności systemu) z przyciskiem wyciszenia.
+  Jeśli nie da się znaleźć sesji audio aplikacji, suwak steruje głośnością systemu (podpis „System”).
 
 Bez pomocnika widget działa dalej na samej wtyczce iCUE (okładka, tytuł, sterowanie, animowany korektor zamiast paska).
 

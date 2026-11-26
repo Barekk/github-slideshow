@@ -62,7 +62,7 @@ function edgeState() {
     return { mode: 'helper', title: h.title, artist: h.artist, album: h.album,
       art: h.art ? (h.art.indexOf('data:') === 0 ? h.art : EDGE_HELPER + h.art) : '',
       playing: !!h.playing, position: h.position, duration: h.duration, seekable: !!h.seekable,
-      shuffle: h.shuffle, repeat: h.repeat, can: h.can || {}, source: h.source };
+      shuffle: h.shuffle, repeat: h.repeat, can: h.can || {}, source: h.source, volume: h.volume };
   }
   if (edgeDemo) return edgeDemo;
   var m = edgeMedia();
@@ -110,6 +110,8 @@ function edgeRender() {
   body.classList.toggle('has-src', !!src);
   $('src').textContent = src || '';
   $('src').style.setProperty('--srcc', EDGE_APP_COLORS[src] || '#ffffff');
+
+  edgeRenderVolume(s);
 
   // Losowo / powtarzanie
   var opts = !!(s && (s.mode === 'helper' || s.mode === 'demo') && !idle);
@@ -286,6 +288,83 @@ edgePress($('repeat'), 'repeat');
   bar.addEventListener('pointercancel', end);
 })();
 
+/* ---------- Glosnosc aplikacji, ktora gra ---------- */
+var edgeVol = null, edgeVolHold = 0, edgeVolSent = 0, edgeVolTimer = null;
+function edgeVolFrom(src) {
+  // tylko z pomocnikiem; glosnosc aplikacji, ktora gra, a systemowa jako zapas
+  var v = src ? src.volume : null;
+  if (!v) return null;
+  if (v.app) return { target: 'app', name: v.app.name, level: v.app.level, muted: v.app.muted };
+  if (v.system) return { target: 'system', name: 'System', level: v.system.level, muted: v.system.muted };
+  return null;
+}
+function edgeRenderVolume(s) {
+  var v = edgeVolFrom(s && s.volume ? s : edgeHelper);
+  document.body.classList.toggle('has-vol', !!v);
+  if (!v) { edgeVol = null; return; }
+  if (Date.now() < edgeVolHold && edgeVol && edgeVol.target === v.target) return; // trwa przesuwanie
+  edgeVol = v;
+  edgeDrawVolume();
+}
+function edgeDrawVolume() {
+  if (!edgeVol) return;
+  var el = $('vol');
+  el.style.setProperty('--lvl', edgeVol.level + '%');
+  el.classList.toggle('muted', !!edgeVol.muted);
+  $('volPct').textContent = Math.round(edgeVol.level);
+  $('volLabel').textContent = edgeVol.name || '';
+}
+function edgeVolSend(final) {
+  if (!edgeVol) return;
+  var now = Date.now();
+  clearTimeout(edgeVolTimer);
+  if (!final && now - edgeVolSent < 80) { edgeVolTimer = setTimeout(function () { edgeVolSend(true); }, 80); return; }
+  edgeVolSent = now;
+  var payload = { target: edgeVol.target, level: Math.round(edgeVol.level) };
+  if (edgeDemo) { edgeDemo.volume[edgeVol.target === 'app' ? 'app' : 'system'].level = payload.level; return; }
+  fetch(EDGE_HELPER + '/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'volume', value: payload }) }).catch(function () {});
+}
+(function () {
+  var track = $('vtrack'), dragging = false;
+  function levelFrom(e) {
+    var r = track.getBoundingClientRect();
+    var p = r.width > r.height ? (e.clientX - r.left) / r.width : (r.bottom - e.clientY) / r.height;
+    return Math.round(Math.min(1, Math.max(0, p)) * 100);
+  }
+  function set(e, final) {
+    if (!edgeVol) return;
+    edgeVol.level = levelFrom(e);
+    if (edgeVol.level > 0) edgeVol.muted = false;
+    edgeVolHold = Date.now() + 1500;
+    edgeDrawVolume();
+    edgeVolSend(final);
+  }
+  track.addEventListener('pointerdown', function (e) {
+    if (!edgeVol) return;
+    dragging = true; track.classList.add('drag');
+    try { track.setPointerCapture(e.pointerId); } catch (err) {}
+    set(e, false);
+  });
+  track.addEventListener('pointermove', function (e) { if (dragging) set(e, false); });
+  function end(e) { if (!dragging) return; dragging = false; track.classList.remove('drag'); set(e, true); }
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', function () { dragging = false; track.classList.remove('drag'); });
+
+  var last = 0;
+  function mute(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!edgeVol || Date.now() - last < 350) return;
+    last = Date.now();
+    edgeVol.muted = !edgeVol.muted;
+    edgeVolHold = Date.now() + 1500;
+    edgeDrawVolume();
+    if (edgeDemo) { edgeDemo.volume[edgeVol.target === 'app' ? 'app' : 'system'].muted = edgeVol.muted; return; }
+    fetch(EDGE_HELPER + '/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'mute', value: { target: edgeVol.target } }) }).catch(function () {});
+  }
+  $('volMute').addEventListener('pointerup', mute);
+  $('volMute').addEventListener('click', mute);
+})();
+
 /* ---------- Tryb demo (tylko poza iCUE) ---------- */
 var EDGE_DEMO_TRACKS = [
   { title: 'Northern Lights', artist: 'Aurora Drive', album: 'Midnight Signals', len: 204, colors: ['#ff6a88', '#6a3fb5', '#0b1a4a'] },
@@ -303,7 +382,8 @@ function edgeDemoArt(t) {
 function edgeDemoTrack(playing, pos) {
   var t = EDGE_DEMO_TRACKS[edgeDemoIdx % EDGE_DEMO_TRACKS.length];
   edgeDemo = { mode: 'demo', title: t.title, artist: t.artist, album: t.album, art: edgeDemoArt(t), playing: playing,
-    position: pos || 0, duration: t.len, seekable: true, shuffle: false, repeat: 'none', can: { shuffle: true, repeat: true } };
+    position: pos || 0, duration: t.len, seekable: true, shuffle: false, repeat: 'none', can: { shuffle: true, repeat: true },
+    volume: edgeDemo && edgeDemo.volume ? edgeDemo.volume : { system: { level: 64, muted: false }, app: { name: 'Demo', level: 72, muted: false } } };
 }
 function edgeDemoCmd(method) {
   edgeDemo.position = edgeCurPos();

@@ -9,7 +9,7 @@ Serwuje stronę widgetu i proste API, tylko na 127.0.0.1:
     GET  /             -> index.html (widget)
     GET  /api/state    -> JSON z aktualnym utworem
     GET  /art?v=...    -> okładka
-    POST /api/cmd      -> {"cmd": "toggle|next|prev|shuffle|repeat|seek|select", "value": ...}
+    POST /api/cmd      -> {"cmd": "toggle|next|prev|shuffle|repeat|seek|select|volume|mute", "value": ...}
 
 Uruchomienie:  pip install -r requirements.txt  &&  python music_server.py [port]
 """
@@ -29,6 +29,8 @@ from winrt.windows.media.control import (
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 )
 from winrt.windows.storage.streams import DataReader
+
+import volume  # glosnosc systemu/aplikacji (opcjonalnie: wymaga pycaw)
 
 HOST = "127.0.0.1"
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("EDGE_MUSIC_PORT", "5577"))
@@ -113,7 +115,9 @@ async def get_state():
     s = pick_session()
     all_sessions = [{"id": x.source_app_user_model_id, "name": app_name(x.source_app_user_model_id)} for x in sessions()]
     if s is None:
-        return {"active": False, "sessions": all_sessions}
+        volume.CURRENT_APP.update(aumid="", name="")
+        return {"active": False, "sessions": all_sessions, "volume": volume.state()}
+    volume.CURRENT_APP.update(aumid=s.source_app_user_model_id or "", name=app_name(s.source_app_user_model_id))
 
     props = await s.try_get_media_properties_async()
     tl = s.get_timeline_properties()
@@ -170,6 +174,7 @@ async def get_state():
         },
         "art": f"/art?v={ART['id']}" if ART["id"] else None,
         "sessions": all_sessions,
+        "volume": volume.state(),
     }
 
 
@@ -178,6 +183,8 @@ async def do_cmd(cmd, value=None):
     if cmd == "select":
         PREFERRED_APP = value or None
         return True
+    if cmd in ("volume", "mute"):
+        return volume.command(cmd, value)
     s = pick_session()
     if s is None:
         return False

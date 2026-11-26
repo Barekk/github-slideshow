@@ -2,3 +2,9 @@ __pycache__/
 # lokalne dane logowania Discord (nigdy do repo)
 music/discord_config.json
 music/discord_token.json
+music/dist/
+music/build/
+music/*.spec
+music/selftest.txt
+music/log.txt
+music/first_run_done

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge Helper</title>
+<style>
+  :root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #eceef2; --muted: #9aa1b0; --accent: #5865f2; --ok: #23a55a; --bad: #f23f43; --wait: #f0b232; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 30px; margin: 0; display: flex; align-items: center; gap: 12px; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 6px 0 26px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin-bottom: 16px; }
+  .row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.wait { background: var(--wait); }
+  .muted { color: var(--muted); font-size: 14px; }
+  .step { display: flex; gap: 14px; margin: 12px 0; }
+  .num { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; font-weight: 700; flex: none; }
+  a.btn, button { display: inline-flex; align-items: center; gap: 8px; font: inherit; font-weight: 700; padding: 11px 18px; border-radius: 10px; border: 0; cursor: pointer; background: var(--line); color: var(--text); text-decoration: none; }
+  a.btn.primary, button.primary { background: var(--accent); color: #fff; }
+  .widgets { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .art { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: var(--line); }
+  .switch { position: relative; width: 50px; height: 28px; border-radius: 99px; background: var(--line); cursor: pointer; flex: none; border: 0; padding: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch.on { background: var(--ok); } .switch.on::after { left: 25px; }
+  .warn { color: #ffb4b6; font-size: 14px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="dot ok"></span>Edge Helper działa</h1>
+  <p class="sub">Pomocnik dla widgetów Xeneon Edge. Działa w tle; ta strona to jego panel. <span id="ver"></span></p>
+
+  <div class="card">
+    <h2>1. Dodaj widgety do iCUE</h2>
+    <div class="step"><span class="num">1</span><div>Pobierz widgety (kliknij), potem kliknij pobrany plik dwukrotnie albo w iCUE wybierz <b>Widgety → +</b>.</div></div>
+    <div class="widgets" id="widgets"></div>
+    <div class="step"><span class="num">2</span><div>Przeciągnij widget na ekran Xeneon Edge. Rozmiar <b>XL</b> wymaga pustej strony.</div></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Muzyka</h2>
+    <div class="row" id="music"><span class="dot wait"></span><span>Sprawdzanie…</span></div>
+    <p class="muted" style="margin:12px 0 0">Działa samo: Spotify, Apple Music, TIDAL, Deezer, YouTube Music w przeglądarce i inne. Widget Edge Music pokaże pozycję utworu, przewijanie i głośność aplikacji.</p>
+    <div class="warn" id="musicWarn" hidden></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Discord (opcjonalnie)</h2>
+    <div class="row" id="discord"><span class="dot wait"></span><span>Sprawdzanie…</span></div>
+    <p class="muted" style="margin:12px 0 14px">Żeby widget Edge Discord pokazywał Twoje konto (rozmowę, czat, przyciski), jednorazowo połącz Discorda. Kreator zajmie ok. 2 minuty.</p>
+    <a class="btn primary" href="/discord" id="dcBtn">Połącz Discord</a>
+  </div>
+
+  <div class="card">
+    <h2>Ustawienia</h2>
+    <div class="row" style="justify-content:space-between">
+      <div><b>Uruchamiaj razem z Windows</b><div class="muted">Pomocnik startuje w tle po zalogowaniu.</div></div>
+      <button class="switch" id="auto" aria-label="Autostart"></button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:18px">
+      <div><b>Zamknij pomocnika</b><div class="muted">Widgety wrócą do trybu podstawowego. Uruchomisz go ponownie plikiem EdgeHelper.exe.</div></div>
+      <button id="quit">Zamknij</button>
+    </div>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const NAMES = { 'edge-music.icuewidget': '🎵 Edge Music', 'edge-discord.icuewidget': '💬 Edge Discord', 'edge-dashboard.icuewidget': '🕒 Edge Dashboard' };
+  const DC = { connected: ['ok', 'Połączono'], needs_login: ['wait', 'Skonfigurowano: zaloguj się'], authorizing: ['wait', 'Czekam na zatwierdzenie w Discordzie'],
+    not_configured: ['bad', 'Nie połączono'], no_discord: ['bad', 'Aplikacja Discord nie działa'], error: ['bad', 'Błąd'], starting: ['wait', 'Uruchamianie…'] };
+  let app = null;
+  async function json(url, opt) { const r = await fetch(url, opt); return r.json(); }
+  async function refresh() {
+    try {
+      app = await json('/api/app');
+      $('ver').textContent = 'Wersja ' + app.version + '.';
+      $('auto').classList.toggle('on', app.autostart);
+      if (!$('widgets').childElementCount) {
+        $('widgets').innerHTML = app.widgets.length ? app.widgets.map(w => `<a class="btn" href="/widgets/${encodeURIComponent(w)}" download>${esc(NAMES[w] || w)}</a>`).join('')
+          : '<span class="muted">Brak widgetów w paczce. Pobierz je z repozytorium (folder xeneon-edge/icue/dist).</span>';
+      }
+      $('musicWarn').hidden = app.media;
+      $('musicWarn').textContent = app.media ? '' : 'Odczyt muzyki niedostępny: ' + (app.media_error || 'nieznany błąd');
+    } catch (e) { document.querySelector('h1').innerHTML = '<span class="dot bad"></span>Pomocnik nie odpowiada'; return; }
+    try {
+      const m = await json('/api/state');
+      const vol = m.volume && (m.volume.app || m.volume.system);
+      $('music').innerHTML = m.active
+        ? (m.art ? `<img class="art" src="${esc(m.art)}" alt="">` : '') + `<span class="dot ${m.playing ? 'ok' : 'wait'}"></span><div><b>${esc(m.title)}</b> · ${esc(m.artist)}<div class="muted">${esc(m.source)}${vol ? ' · głośność ' + vol.level + '%' : ''}</div></div>`
+        : `<span class="dot wait"></span><span>Nic teraz nie gra. Włącz muzykę, żeby sprawdzić.</span>`;
+    } catch (e) {}
+    try {
+      const d = await json('/api/discord');
+      const [cls, txt] = DC[d.status] || DC.error;
+      $('discord').innerHTML = `<span class="dot ${cls}"></span><span>${esc(txt)}${d.status === 'connected' && d.user ? ' jako <b>' + esc(d.user.name) + '</b>' : ''}</span>`;
+      $('dcBtn').textContent = d.status === 'connected' ? 'Ustawienia Discord' : 'Połącz Discord';
+    } catch (e) {}
+  }
+  $('auto').onclick = async () => { app = await json('/api/app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'autostart', value: !(app && app.autostart) }) }); refresh(); };
+  $('quit').onclick = async () => {
+    if (!confirm('Zamknąć Edge Helper?')) return;
+    await fetch('/api/app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: 'quit' }) }).catch(() => {});
+    document.querySelector('main').innerHTML = '<h1><span class="dot bad"></span>Edge Helper zamknięty</h1><p class="sub">Uruchom ponownie plikiem EdgeHelper.exe.</p>';
+  };
+  refresh(); setInterval(refresh, 2000);
+})();
+</script>
+</body>
+</html>

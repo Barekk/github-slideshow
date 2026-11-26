@@ -1,5 +1,18 @@
 # Widgety iCUE dla Corsair Xeneon Edge
 
+## Najprościej: EdgeHelper.exe
+
+1. Pobierz **EdgeHelper.exe** z wydania **„Edge Helper (Xeneon Edge)”** w zakładce *Releases* tego repozytorium
+   (budowany automatycznie przez GitHub Actions).
+2. Uruchom go. Windows może pokazać ostrzeżenie SmartScreen (program nie jest podpisany): *Więcej informacji → Uruchom mimo to*.
+3. Otworzy się strona **http://127.0.0.1:5577**. Pobierz z niej widgety, kliknij je dwukrotnie (albo iCUE → Widgety → +)
+   i przeciągnij na Edge. Na tej samej stronie połączysz Discorda (opcjonalnie).
+
+Pomocnik działa w tle, sam uruchamia się z Windows (wyłączysz to na stronie) i nie wymaga Pythona.
+Dane (np. logowanie Discord) trzyma w `%APPDATA%\EdgeHelper`.
+
+---
+
 Natywne widgety do iCUE (pliki `.icuewidget`) są w folderze **`icue/`**, a gotowe paczki w **`icue/dist/`**:
 
 | Widget | Plik | Co robi |
@@ -47,7 +60,7 @@ prosto z Windows. Gdy pomocnik działa, widget sam to wykrywa i pokazuje:
 
 Bez pomocnika widget działa dalej na samej wtyczce iCUE (okładka, tytuł, sterowanie, animowany korektor zamiast paska).
 
-**Instalacja pomocnika (jednorazowo):**
+**Instalacja pomocnika:** najprościej `EdgeHelper.exe` (patrz początek). Ręcznie, z Pythonem:
 1. Zainstaluj Pythona z python.org i zaznacz *Add python.exe to PATH*.
 2. Kliknij dwukrotnie `music/install-autostart.bat`. Zainstaluje zależności, uruchomi pomocnika
    i doda go do autostartu Windows (działa w tle, bez okna).

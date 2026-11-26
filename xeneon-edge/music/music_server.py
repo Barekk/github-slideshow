@@ -17,7 +17,8 @@ Serwuje stronę widgetu i proste API, tylko na 127.0.0.1:
 Zadania przyjmowane sa tylko z widgetu iCUE / localhosta (sprawdzanie Origin i Host),
 zeby zwykle strony internetowe nie mogly odczytac powiadomien ani sterowac Discordem.
 
-Uruchomienie:  pip install -r requirements.txt  &&  python music_server.py [port]
+Uruchomienie:  pip install -r requirements.txt  &&  python music_server.py [port] [--selftest]
+Wersja .exe (EdgeHelper.exe) budowana jest przez GitHub Actions (PyInstaller).
 """
 
 import asyncio
@@ -26,11 +27,34 @@ import json
 import os
 import sys
 import threading
+import time
+import urllib.request
+import webbrowser
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from urllib.parse import urlparse
 
+APP_VERSION = "1.3.0"
+FROZEN = getattr(sys, "frozen", False)
+HERE = os.path.dirname(os.path.abspath(__file__))
+RES_DIR = getattr(sys, "_MEIPASS", HERE)            # pliki stron (w .exe: rozpakowane zasoby)
+if FROZEN:
+    DATA_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "EdgeHelper")
+else:
+    DATA_DIR = HERE
+os.makedirs(DATA_DIR, exist_ok=True)
+os.environ.setdefault("EDGE_DATA_DIR", DATA_DIR)
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+FLAGS = {a for a in sys.argv[1:] if a.startswith("--")}
+
+# Program bez konsoli nie ma stdout/stderr - zapisujemy do pliku logu.
+if sys.stdout is None or sys.stderr is None:
+    _log = open(os.path.join(DATA_DIR, "log.txt"), "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or _log
+    sys.stderr = sys.stderr or _log
+
+MEDIA_ERROR = None
 try:
     from winrt.windows.media import MediaPlaybackAutoRepeatMode as Repeat
     from winrt.windows.media.control import (
@@ -39,15 +63,16 @@ try:
     )
     from winrt.windows.storage.streams import DataReader
     MEDIA = True
-except ImportError:  # poza Windows (albo bez pakietow winrt) - dziala tylko Discord
+except ImportError as e:  # poza Windows (albo bez pakietow winrt) - dziala tylko Discord
     MEDIA = False
+    MEDIA_ERROR = f"winrt: {e}"
+MEDIA_IMPORTED = MEDIA
 
 import volume  # glosnosc systemu/aplikacji (opcjonalnie: wymaga pycaw)
 from discord_rpc import DiscordRPC, RPCError
 
 HOST = "127.0.0.1"
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("EDGE_MUSIC_PORT", "5577"))
-HERE = os.path.dirname(os.path.abspath(__file__))
+PORT = int(ARGS[0]) if ARGS else int(os.environ.get("EDGE_MUSIC_PORT", "5577"))
 
 # Pętla asyncio w osobnym wątku — tam wykonują się wszystkie wywołania WinRT.
 LOOP = asyncio.new_event_loop()
@@ -62,7 +87,12 @@ async def _init_manager():
     return await MediaManager.request_async()
 
 
-MANAGER = run(_init_manager(), timeout=15) if MEDIA else None
+MANAGER = None
+if MEDIA:
+    try:
+        MANAGER = run(_init_manager(), timeout=15)
+    except Exception as e:  # np. system bez obslugi sterowania multimediami
+        MEDIA, MEDIA_ERROR = False, f"media: {e}"
 DISCORD = DiscordRPC(LOOP)
 LOOP.call_soon_threadsafe(lambda: LOOP.create_task(DISCORD.run()))
 PREFERRED_APP = None          # wybrana ręcznie aplikacja (source_app_user_model_id)
@@ -226,6 +256,49 @@ async def do_cmd(cmd, value=None):
     return False
 
 
+WIDGETS_DIR = os.path.join(RES_DIR, "widgets") if FROZEN else os.path.join(HERE, "..", "icue", "dist")
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def _autostart_command():
+    if FROZEN:
+        return f'"{sys.executable}"'
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    return f'"{pyw if os.path.exists(pyw) else sys.executable}" "{os.path.abspath(__file__)}"'
+
+
+def autostart_enabled():
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            winreg.QueryValueEx(k, "EdgeHelper")
+            return True
+    except OSError:
+        return False
+
+
+def set_autostart(on):
+    if sys.platform != "win32":
+        return
+    import winreg
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if on:
+            winreg.SetValueEx(k, "EdgeHelper", 0, winreg.REG_SZ, _autostart_command())
+        else:
+            try:
+                winreg.DeleteValue(k, "EdgeHelper")
+            except OSError:
+                pass
+
+
+def app_info():
+    widgets = sorted(f for f in os.listdir(WIDGETS_DIR) if f.endswith(".icuewidget")) if os.path.isdir(WIDGETS_DIR) else []
+    return {"version": APP_VERSION, "frozen": FROZEN, "autostart": autostart_enabled(), "media": MEDIA,
+            "media_error": MEDIA_ERROR, "volume": volume.AVAILABLE, "widgets": widgets, "data_dir": DATA_DIR}
+
+
 async def _discord_snapshot():
     return DISCORD.snapshot()
 
@@ -268,8 +341,21 @@ class Handler(BaseHTTPRequestHandler):
         self._send(204, b"")
 
     def _page(self, name):
-        with open(os.path.join(HERE, name), "rb") as f:
+        with open(os.path.join(RES_DIR, name), "rb") as f:
             return self._send(200, f.read(), "text/html; charset=utf-8")
+
+    def _widget(self, name):
+        path = os.path.join(WIDGETS_DIR, os.path.basename(name))
+        if not name.endswith(".icuewidget") or not os.path.isfile(path):
+            return self._send(404, {"error": "not found"})
+        with open(path, "rb") as f:
+            data = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(name)}"')
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -282,9 +368,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, "<meta charset=utf-8><p>Edge Helper: mozesz zamknac to okno.</p>", "text/html; charset=utf-8")
             if path == "/api/discord":
                 return self._send(200, run(_discord_snapshot()))
-            if path in ("/", "/index.html"):
-                with open(os.path.join(HERE, "index.html"), "rb") as f:
-                    return self._send(200, f.read(), "text/html; charset=utf-8")
+            if path in ("/", "/start"):
+                return self._page("start.html")
+            if path in ("/player", "/index.html"):
+                return self._page("index.html")
+            if path == "/api/app":
+                return self._send(200, app_info())
+            if path.startswith("/widgets/"):
+                return self._widget(path[len("/widgets/"):])
             if path == "/api/state":
                 return self._send(200, run(get_state()))
             if path == "/art":
@@ -309,6 +400,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(e)})
             except Exception as e:
                 return self._send(500, {"error": str(e)})
+        if path == "/api/app":
+            n = int(self.headers.get("Content-Length") or 0)
+            req = json.loads(self.rfile.read(n) or b"{}")
+            cmd = req.get("cmd")
+            if cmd == "autostart":
+                set_autostart(bool(req.get("value")))
+            elif cmd == "quit":
+                threading.Timer(0.3, os._exit, [0]).start()
+            return self._send(200, app_info())
         if path != "/api/cmd":
             return self._send(404, {"error": "not found"})
         try:
@@ -320,6 +420,50 @@ class Handler(BaseHTTPRequestHandler):
             self._send(500, {"error": str(e)})
 
 
+def selftest():
+    """Sprawdzenie paczki (uzywane w GitHub Actions): importy, serwer, strony, widgety."""
+    out, ok = [], True
+    def check(name, cond, info=""):
+        nonlocal ok
+        ok = ok and bool(cond)
+        out.append(f"{'OK  ' if cond else 'BLAD'} {name} {info}")
+    check("winrt import", MEDIA_IMPORTED, MEDIA_ERROR or "")
+    out.append(f"INFO media manager: {'OK' if MANAGER else MEDIA_ERROR}")
+    check("pycaw import", volume.AVAILABLE)
+    srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{PORT}"
+    for path in ("/", "/player", "/discord", "/api/state", "/api/discord", "/api/app"):
+        try:
+            with urllib.request.urlopen(base + path, timeout=10) as r:
+                check(path, r.status == 200, f"({len(r.read())} B)")
+        except Exception as e:
+            check(path, False, str(e))
+    info = app_info()
+    check("widgety w paczce", len(info["widgets"]) >= 3, ", ".join(info["widgets"]))
+    with open(os.path.join(DATA_DIR, "selftest.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print("\n".join(out))
+    os._exit(0 if ok else 1)
+
+
 if __name__ == "__main__":
-    print(f"Edge Helper: http://127.0.0.1:{PORT}/  |  Discord: http://127.0.0.1:{PORT}/discord  (Ctrl+C aby zakonczyc)")
-    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+    if "--selftest" in FLAGS:
+        selftest()
+    start_url = f"http://127.0.0.1:{PORT}/"
+    try:
+        server = ThreadingHTTPServer((HOST, PORT), Handler)
+    except OSError:
+        # pomocnik juz dziala - pokazujemy jego strone i konczymy
+        webbrowser.open(start_url)
+        sys.exit(0)
+    marker = os.path.join(DATA_DIR, "first_run_done")
+    if not os.path.exists(marker) and "--no-browser" not in FLAGS:
+        try:
+            set_autostart(True)
+        except Exception as e:
+            print("autostart:", e)
+        open(marker, "w").close()
+        threading.Timer(1.0, webbrowser.open, [start_url]).start()
+    print(f"Edge Helper {APP_VERSION}: {start_url}  |  dane: {DATA_DIR}  (Ctrl+C aby zakonczyc)")
+    server.serve_forever()

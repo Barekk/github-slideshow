@@ -1,0 +1,77 @@
+name: Edge Helper (Windows .exe)
+
+# Buduje EdgeHelper.exe (pomocnik dla widgetow Xeneon Edge) i publikuje go jako wydanie "edge-helper-latest".
+on:
+  push:
+    paths:
+      - "xeneon-edge/music/**"
+      - "xeneon-edge/icue/**"
+      - ".github/workflows/edge-helper.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edge-helper-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Zaleznosci
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r xeneon-edge/music/requirements.txt pyinstaller
+
+      - name: Widgety iCUE (.icuewidget)
+        run: python xeneon-edge/icue/build.py
+
+      - name: Budowanie EdgeHelper.exe
+        working-directory: xeneon-edge/music
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name EdgeHelper
+          --collect-all winrt
+          --hidden-import pycaw.pycaw
+          --add-data "start.html;."
+          --add-data "discord_setup.html;."
+          --add-data "index.html;."
+          --add-data "../icue/dist/*.icuewidget;widgets"
+          music_server.py
+
+      - name: Self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "xeneon-edge/music/dist/EdgeHelper.exe" -ArgumentList "5590","--selftest" -Wait -PassThru
+          Get-Content "$env:APPDATA\EdgeHelper\selftest.txt"
+          if ($p.ExitCode -ne 0) { throw "Self-test nie przeszedl (kod $($p.ExitCode))" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EdgeHelper
+          path: xeneon-edge/music/dist/EdgeHelper.exe
+
+      - name: Wydanie do pobrania
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete edge-helper-latest --yes --cleanup-tag 2>$null
+          $notes = @"
+          Pomocnik dla widgetow iCUE na Corsair Xeneon Edge (muzyka: pozycja utworu, przewijanie, glosnosc aplikacji; Discord: Twoje konto).
+
+          1. Pobierz EdgeHelper.exe i uruchom go (Windows moze zapytac o zgode: Wiecej informacji -> Uruchom mimo to).
+          2. Otworzy sie strona http://127.0.0.1:5577 - pobierz z niej widgety i dodaj je w iCUE.
+          3. Opcjonalnie: polacz Discord przyciskiem na tej stronie.
+
+          Pomocnik sam uruchamia sie razem z Windows (mozna to wylaczyc na stronie). Zbudowano z commita ${{ github.sha }}.
+          "@
+          gh release create edge-helper-latest "xeneon-edge/music/dist/EdgeHelper.exe" `
+            --title "Edge Helper (Xeneon Edge)" --notes $notes --prerelease --target ${{ github.sha }}

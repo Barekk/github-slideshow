@@ -23,8 +23,9 @@ import urllib.request
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONFIG_PATH = os.path.join(HERE, "discord_config.json")
-TOKEN_PATH = os.path.join(HERE, "discord_token.json")
+DATA_DIR = os.environ.get("EDGE_DATA_DIR") or HERE      # w wersji .exe: %APPDATA%\EdgeHelper
+CONFIG_PATH = os.path.join(DATA_DIR, "discord_config.json")
+TOKEN_PATH = os.path.join(DATA_DIR, "discord_token.json")
 TOKEN_URL = os.environ.get("EDGE_DISCORD_TOKEN_URL", "https://discord.com/api/oauth2/token")
 DEFAULT_REDIRECT = "http://127.0.0.1:5577/discord/callback"
 BASE_SCOPES = ["rpc", "identify", "rpc.voice.read", "rpc.voice.write", "rpc.notifications.read"]

@@ -28,14 +28,23 @@
   </div>
 
   <section class="info">
-    <div class="clock" id="clock"></div>
+    <div class="topbar"><span class="src" id="src"></span><span class="clock" id="clock"></span></div>
     <div class="title" id="title">Nic nie gra</div>
     <div class="artist" id="artist">Włącz muzykę w Spotify, Apple Music, TIDAL, Deezer lub w przeglądarce</div>
     <div class="album" id="album"></div>
 
+    <div class="progress" id="progress">
+      <span class="time" id="tPos">0:00</span>
+      <div class="bar" id="bar"><div class="rail"><div class="fill" id="fill"></div></div><div class="knob" id="knob"></div></div>
+      <span class="time r" id="tDur">0:00</span>
+    </div>
+
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
     <div class="controls">
+      <button class="ctl opt" id="shuffle" aria-label="Losowo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c2 0 3.3 1 4.4 2.7l2.2 3.6c1.1 1.7 2.4 2.7 4.4 2.7H21"/><path d="M3 17h3.5c1.4 0 2.4-.5 3.3-1.4M14.2 8.4c.9-.9 1.9-1.4 3.3-1.4H21"/><path d="m18 4 3 3-3 3M18 14l3 3-3 3"/></svg>
+      </button>
       <button class="ctl" id="prev" aria-label="Poprzedni">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.5v13a1 1 0 0 1-1.5.9L9 13.2a1.4 1.4 0 0 1 0-2.4l9.5-6.2A1 1 0 0 1 20 5.5z"/></svg>
       </button>
@@ -45,6 +54,10 @@
       </button>
       <button class="ctl" id="next" aria-label="Następny">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.5v13a1 1 0 0 0 1.5.9l9.5-6.2a1.4 1.4 0 0 0 0-2.4L5.5 4.6A1 1 0 0 0 4 5.5z"/></svg>
+      </button>
+      <button class="ctl opt" id="repeat" aria-label="Powtarzanie">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg>
+        <span class="one" id="rep1">1</span>
       </button>
     </div>
   </section>

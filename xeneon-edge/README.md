@@ -33,11 +33,28 @@ python icue/build.py        # tworzy icue/dist/*.icuewidget (zwykły ZIP zawarto
 ```
 Opcjonalnie oficjalny walidator: `npm install -g icuewidget-cli`, potem `icuewidget validate icue/edge-music`.
 
+## Edge Music: pozycja i długość utworu
+
+Wbudowana wtyczka multimediów iCUE nie podaje pozycji ani długości utworu (ani losowania/powtarzania).
+Dlatego Edge Music umie korzystać z małego **pomocnika** (`music/music_server.py`), który czyta te dane
+prosto z Windows. Gdy pomocnik działa, widget sam to wykrywa i pokazuje:
+
+- pozycję i długość utworu oraz pasek, który można **przeciągnąć palcem, żeby przewinąć**,
+- przyciski **losowo** i **powtarzanie** (wszystkie / jeden utwór),
+- nazwę aplikacji, z której gra muzyka (Spotify, Apple Music, TIDAL…).
+
+Bez pomocnika widget działa dalej na samej wtyczce iCUE (okładka, tytuł, sterowanie, animowany korektor zamiast paska).
+
+**Instalacja pomocnika (jednorazowo):**
+1. Zainstaluj Pythona z python.org i zaznacz *Add python.exe to PATH*.
+2. Kliknij dwukrotnie `music/install-autostart.bat`. Zainstaluje zależności, uruchomi pomocnika
+   i doda go do autostartu Windows (działa w tle, bez okna).
+3. Sprawdzenie: `http://127.0.0.1:5577/api/state` w przeglądarce powinno pokazać aktualny utwór.
+
+Wyłączenie: `music/uninstall-autostart.bat`. Pomocnik nasłuchuje tylko lokalnie (127.0.0.1), nie jest dostępny z sieci.
+
 ## Ograniczenia
 
-- Wtyczka multimediów iCUE nie podaje pozycji ani długości utworu, nie obsługuje też losowania i powtarzania,
-  dlatego Edge Music ma zamiast paska postępu animowany korektor. Pełniejszy odtwarzacz (z przewijaniem,
-  losowaniem i powtarzaniem) jest w `music/`, ale wymaga uruchomienia pomocnika w Pythonie (opis niżej).
 - Edge Discord korzysta z publicznego widgetu serwera: nie pokazuje wiadomości i nie steruje mikrofonem.
 
 ---

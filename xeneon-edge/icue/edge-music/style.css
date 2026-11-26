@@ -47,7 +47,35 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .art-glow { position: absolute; inset: 8% 8% -6%; z-index: -1; border-radius: 30px; filter: blur(40px); opacity: .55; background: var(--c2); transition: background 1.2s; }
 
 .info { min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: center; position: relative; }
-.clock { position: absolute; top: 0; right: 0; font-size: clamp(13px, 3.2vh, 26px); font-weight: 600; font-variant-numeric: tabular-nums; opacity: .85; }
+.topbar { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 12px; }
+.clock { font-size: clamp(13px, 3.2vh, 26px); font-weight: 600; font-variant-numeric: tabular-nums; opacity: .85; }
+.src { display: none; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; border-radius: 99px; font-size: clamp(11px, 2.2vh, 16px); font-weight: 700; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.14); }
+.src::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--srcc, #fff); }
+.has-src .src { display: flex; }
+
+/* Pasek postepu (gdy znana pozycja i dlugosc) */
+.progress { display: none; margin-top: 4.5vh; grid-template-columns: auto 1fr auto; gap: 1.6vw; align-items: center; }
+.has-progress .progress { display: grid; }
+.has-progress .eq { display: none; }
+.time { font-size: clamp(12px, 2.6vh, 22px); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3.2em; }
+.time.r { text-align: right; }
+.bar { position: relative; height: 44px; display: flex; align-items: center; touch-action: none; }
+.bar.off { pointer-events: none; }
+.bar .rail { position: absolute; left: 0; right: 0; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--text) 18%, transparent); overflow: hidden; transition: height .15s; }
+.bar .fill { height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--text)); }
+.bar .knob { position: absolute; left: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--text); transform: translateX(-50%) scale(0); transition: transform .15s; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+.bar.drag .knob { transform: translateX(-50%) scale(1); }
+.bar.drag .rail { height: 10px; }
+
+/* Losowo / powtarzanie (tylko z pomocnikiem) */
+.ctl.opt { display: none; opacity: .4; width: clamp(40px, 8.5vh, 68px); }
+.has-opts .ctl.opt { display: grid; }
+.ctl.opt.on { opacity: 1; color: var(--accent); }
+.ctl.opt.on::after { content: ""; position: absolute; bottom: 6%; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ctl.opt.disabled { opacity: .15; pointer-events: none; }
+.ctl { position: relative; }
+.ctl .one { display: none; position: absolute; top: 20%; right: 20%; font-size: 11px; font-weight: 800; }
+.ctl.rep-track .one { display: block; }
 .title {
   font-size: clamp(22px, min(11vh, 5.2vw), 96px); font-weight: 700; line-height: 1.05; letter-spacing: -.01em;
   overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-right: 4em;
@@ -65,7 +93,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .eq i:nth-child(5n)   { animation-duration: 1.5s; animation-delay: -.2s; }
 @keyframes eq { 0% { height: 12%; } 50% { height: 100%; } 100% { height: 35%; } }
 
-.controls { margin-top: 3.5vh; display: flex; align-items: center; gap: clamp(18px, 4vw, 90px); }
+.controls { margin-top: 3.5vh; display: flex; align-items: center; gap: clamp(14px, 3.4vw, 80px); }
 .ctl { flex: none; aspect-ratio: 1; width: clamp(44px, 10vh, 80px); display: grid; place-items: center; border-radius: 50%; transition: transform .1s, background .2s; }
 .ctl svg { width: 50%; height: 50%; }
 .ctl.pressed, .ctl:active { transform: scale(.9); background: rgba(255,255,255,.14); }
@@ -83,6 +111,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .title { font-size: clamp(22px, 9vw, 72px); padding-right: 0; }
   .artist { font-size: clamp(15px, 5vw, 40px); }
   .album { font-size: clamp(12px, 3.4vw, 24px); }
-  .clock { top: -1vh; }
+  .topbar { top: -1vh; }
   .controls { justify-content: space-between; }
+}
+
+/* Waskie sloty (M/S): mniejsze przyciski, zeby zmiescily sie losowo i powtarzanie */
+@media (orientation: landscape) and (max-width: 1000px) {
+  .controls { gap: clamp(4px, 1.2vw, 14px); }
+  .ctl { width: clamp(36px, 7.5vh, 58px); }
+  .ctl.opt { width: clamp(32px, 6.5vh, 50px); }
+  .ctl.play { width: clamp(52px, 12vh, 88px); }
+  .progress { gap: 10px; }
 }

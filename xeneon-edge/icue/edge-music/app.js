@@ -1,7 +1,13 @@
 /* Edge Music - widget iCUE (Xeneon Edge).
-   Dane "teraz odtwarzane" i sterowanie: wtyczka iCUE Media Data Provider
-   (window.plugins.Mediadataprovider): songName, artist, album, thumbnail, isPlaying,
-   triggerPlayPause(), triggerNextTrack(), triggerPreviousTrack().
+
+   Zrodla danych (wybierane automatycznie):
+   1. Pomocnik Edge Music (music_server.py) na http://127.0.0.1:5577 - pelne dane z Windows:
+      pozycja i dlugosc utworu, przewijanie, losowo/powtarzanie, nazwa aplikacji.
+   2. Wtyczka iCUE Media Data Provider (window.plugins.Mediadataprovider):
+      songName, artist, album, thumbnail, isPlaying + triggerPlayPause/NextTrack/PreviousTrack.
+      Jesli kiedys udostepni pozycje/dlugosc, zostana uzyte automatycznie.
+   3. Tryb demo - tylko poza iCUE (podglad w przegladarce).
+
    Uwaga: bez trybu strict - iCUE wstrzykuje ustawienia jako zmienne globalne. */
 
 function edgeProp(name, def) {
@@ -20,20 +26,62 @@ function edgeInit() { edgeApplyTheme(); edgeBindMedia(); }
 icueEvents = { onICUEInitialized: edgeInit, onDataUpdated: edgeApplyTheme };
 pluginMediadataproviderEvents = { onInitialized: function () { edgeBindMedia(); } };
 
+var EDGE_HELPER = 'http://127.0.0.1:5577';
+var EDGE_APP_COLORS = { 'Spotify': '#1ed760', 'Apple Music': '#fa2d48', 'iTunes': '#fb5bc5', 'TIDAL': '#ffffff', 'Deezer': '#a238ff',
+  'YouTube Music': '#ff0033', 'SoundCloud': '#ff5500', 'Amazon Music': '#25d1da' };
+
 var edgeBound = false, edgeDemo = null, edgeLastArt = null;
+var edgeHelper = null;          // ostatni stan z pomocnika (gdy dziala)
+var edgeHelperFails = 0, edgeHelperNext = 0;
+var edgeCur = null, edgeCurAt = 0, edgeDragging = false, edgeDragPos = 0;
+
 function $(id) { return document.getElementById(id); }
 function edgeMedia() { return window.plugins && window.plugins.Mediadataprovider; }
+function edgePad(n) { return String(n).padStart(2, '0'); }
+function edgeFmt(s) {
+  s = Math.max(0, Math.floor(s || 0));
+  var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? h + ':' + edgePad(m) + ':' + edgePad(s % 60) : m + ':' + edgePad(s % 60);
+}
 
+/* Pozycja/dlugosc z wtyczki iCUE - jesli kiedys sie pojawia (sekundy lub milisekundy). */
+function edgePluginNumber(m, names) {
+  for (var i = 0; i < names.length; i++) {
+    var v = m[names[i]];
+    if (typeof v === 'function') continue;
+    v = Number(v);
+    if (isFinite(v) && v > 0) return v;
+  }
+  return null;
+}
+
+/* ---------- Zbieranie stanu ---------- */
 function edgeState() {
+  if (edgeHelper && edgeHelper.active) {
+    var h = edgeHelper;
+    return { mode: 'helper', title: h.title, artist: h.artist, album: h.album,
+      art: h.art ? (h.art.indexOf('data:') === 0 ? h.art : EDGE_HELPER + h.art) : '',
+      playing: !!h.playing, position: h.position, duration: h.duration, seekable: !!h.seekable,
+      shuffle: h.shuffle, repeat: h.repeat, can: h.can || {}, source: h.source };
+  }
   if (edgeDemo) return edgeDemo;
   var m = edgeMedia();
   if (!m) return null;
-  return { title: m.songName || '', artist: m.artist || '', album: m.album || '', art: m.thumbnail || '', playing: !!m.isPlaying };
+  var st = { mode: 'plugin', title: m.songName || '', artist: m.artist || '', album: m.album || '', art: m.thumbnail || '', playing: !!m.isPlaying };
+  var dur = edgePluginNumber(m, ['duration', 'length', 'totalTime', 'endTime', 'songLength', 'trackLength']);
+  var pos = edgePluginNumber(m, ['position', 'currentPosition', 'playbackPosition', 'elapsed', 'elapsedTime', 'progress', 'currentTime']);
+  if (dur) {
+    var ms = dur > 36000;
+    st.duration = ms ? dur / 1000 : dur;
+    st.position = pos ? (ms || pos > 36000 ? pos / 1000 : pos) : 0;
+    st.seekable = false;
+  }
+  return st;
 }
 
 function edgeRender() {
   var s = edgeState();
-  var app = $('app');
+  var body = document.body, app = $('app');
   var idle = !s || (!s.title && !s.playing);
   app.classList.toggle('idle', idle);
   app.classList.toggle('playing', !!(s && s.playing));
@@ -43,17 +91,67 @@ function edgeRender() {
     $('album').textContent = '';
   } else {
     $('title').textContent = s.title || 'Bez tytułu';
-    $('artist').textContent = s.artist;
-    $('album').textContent = s.album;
+    $('artist').textContent = s.artist || '';
+    $('album').textContent = s.album || '';
   }
   edgeSetArt(s && s.art ? s.art : null);
+
+  // Pozycja i dlugosc
+  var hasProg = !!(s && !idle && s.duration > 0);
+  body.classList.toggle('has-progress', hasProg);
+  if (hasProg) {
+    edgeCur = { position: s.position || 0, duration: s.duration, playing: s.playing, seekable: !!s.seekable };
+    edgeCurAt = performance.now();
+  } else edgeCur = null;
+  $('bar').classList.toggle('off', !(hasProg && s.seekable));
+
+  // Zrodlo (aplikacja)
+  var src = s && s.mode === 'helper' && !idle ? s.source : '';
+  body.classList.toggle('has-src', !!src);
+  $('src').textContent = src || '';
+  $('src').style.setProperty('--srcc', EDGE_APP_COLORS[src] || '#ffffff');
+
+  // Losowo / powtarzanie
+  var opts = !!(s && (s.mode === 'helper' || s.mode === 'demo') && !idle);
+  body.classList.toggle('has-opts', opts);
+  if (opts) {
+    var can = s.can || {};
+    var sh = $('shuffle'), rp = $('repeat');
+    sh.classList.toggle('disabled', !can.shuffle || s.shuffle == null);
+    sh.classList.toggle('on', !!s.shuffle);
+    rp.classList.toggle('disabled', !can.repeat || s.repeat == null);
+    rp.classList.toggle('on', s.repeat === 'list' || s.repeat === 'track');
+    rp.classList.toggle('rep-track', s.repeat === 'track');
+  }
 }
 
+function edgeCurPos() {
+  if (!edgeCur) return 0;
+  var p = edgeCur.position + (edgeCur.playing ? (performance.now() - edgeCurAt) / 1000 : 0);
+  if (edgeDemo && p >= edgeCur.duration) { edgeDemo.position = 0; edgeCur.position = 0; edgeCurAt = performance.now(); p = 0; }
+  return Math.min(Math.max(p, 0), edgeCur.duration);
+}
+function edgeDrawProgress(pos) {
+  if (!edgeCur) return;
+  var pct = edgeCur.duration ? pos / edgeCur.duration * 100 : 0;
+  $('fill').style.width = pct + '%';
+  $('knob').style.left = pct + '%';
+  $('tPos').textContent = edgeFmt(pos);
+  $('tDur').textContent = edgeFmt(edgeCur.duration);
+}
+function edgeFrame() {
+  if (edgeCur && !edgeDragging) edgeDrawProgress(edgeCurPos());
+  requestAnimationFrame(edgeFrame);
+}
+requestAnimationFrame(edgeFrame);
+
+/* ---------- Okladka i kolory ---------- */
 function edgeSetArt(url) {
   if (url === edgeLastArt) return;
   edgeLastArt = url;
   if (!url) { document.body.classList.remove('has-art'); return; }
   var pre = new Image();
+  pre.crossOrigin = 'anonymous';
   pre.onload = function () {
     if (edgeLastArt !== url) return;
     $('artImg').src = url; $('bgImg').src = url;
@@ -64,7 +162,6 @@ function edgeSetArt(url) {
   pre.src = url;
 }
 
-/* Kolory tla dobierane z okladki */
 function edgeExtractColors(img) {
   try {
     var c = document.createElement('canvas'); c.width = c.height = 24;
@@ -90,18 +187,50 @@ function edgeExtractColors(img) {
   } catch (e) { /* zostaja domyslne kolory */ }
 }
 
+/* ---------- Wtyczka iCUE ---------- */
 function edgeBindMedia() {
   var m = edgeMedia();
   if (!m || edgeBound) return;
   edgeBound = true;
   edgeDemo = null;
   ['songName', 'artist', 'album', 'thumbnail', 'isPlaying'].forEach(function (p) {
-    if (m[p + 'Changed'] && m[p + 'Changed'].connect) m[p + 'Changed'].connect(edgeRender);
+    if (m[p + 'Changed'] && m[p + 'Changed'].connect) m[p + 'Changed'].connect(function () { if (!edgeHelper || !edgeHelper.active) edgeRender(); });
   });
   edgeRender();
 }
 
-/* Przyciski podpinane od razu; wtyczka odczytywana w chwili nacisniecia. */
+/* ---------- Pomocnik Edge Music (opcjonalny) ---------- */
+function edgePollHelper() {
+  var now = Date.now();
+  if (now < edgeHelperNext) return;
+  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 900);
+  fetch(EDGE_HELPER + '/api/state', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      clearTimeout(timer);
+      edgeHelperFails = 0; edgeHelperNext = 0;
+      edgeHelper = s;
+      if (s.active) edgeDemo = null;
+      edgeRender();
+    })
+    .catch(function () {
+      clearTimeout(timer);
+      edgeHelperFails++;
+      if (edgeHelper) { edgeHelper = null; edgeRender(); }
+      // gdy pomocnik nie dziala, sprawdzamy rzadziej (co 5 s)
+      edgeHelperNext = Date.now() + (edgeHelperFails > 2 ? 5000 : 1000);
+    });
+}
+
+function edgeHelperCmd(cmd, value) {
+  return fetch(EDGE_HELPER + '/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cmd: cmd, value: value }) })
+    .catch(function () {})
+    .then(function () { edgeHelperNext = 0; setTimeout(edgePollHelper, 150); setTimeout(edgePollHelper, 700); });
+}
+
+/* ---------- Przyciski ---------- */
+var EDGE_HELPER_CMDS = { triggerPlayPause: 'toggle', triggerNextTrack: 'next', triggerPreviousTrack: 'prev', shuffle: 'shuffle', repeat: 'repeat' };
 function edgePress(btn, method) {
   var last = 0;
   var handler = function (e) {
@@ -111,6 +240,8 @@ function edgePress(btn, method) {
     last = now;
     btn.classList.add('pressed');
     setTimeout(function () { btn.classList.remove('pressed'); }, 150);
+    if (method === 'triggerPlayPause' && edgeCur) { edgeCur.position = edgeCurPos(); edgeCurAt = performance.now(); edgeCur.playing = !edgeCur.playing; }
+    if (edgeHelper && edgeHelper.active) return edgeHelperCmd(EDGE_HELPER_CMDS[method]);
     if (edgeDemo) return edgeDemoCmd(method);
     edgeBindMedia();
     var m = edgeMedia();
@@ -124,12 +255,42 @@ function edgePress(btn, method) {
 edgePress($('prev'), 'triggerPreviousTrack');
 edgePress($('play'), 'triggerPlayPause');
 edgePress($('next'), 'triggerNextTrack');
+edgePress($('shuffle'), 'shuffle');
+edgePress($('repeat'), 'repeat');
 
-/* Tryb demo - tylko poza iCUE (np. podglad w przegladarce). */
+/* ---------- Przewijanie (przeciagniecie po pasku) ---------- */
+(function () {
+  var bar = $('bar');
+  function posFrom(e) {
+    var r = bar.getBoundingClientRect();
+    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (edgeCur ? edgeCur.duration : 0);
+  }
+  bar.addEventListener('pointerdown', function (e) {
+    if (!edgeCur || !edgeCur.seekable) return;
+    edgeDragging = true; bar.classList.add('drag');
+    try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+    edgeDragPos = posFrom(e); edgeDrawProgress(edgeDragPos);
+  });
+  bar.addEventListener('pointermove', function (e) {
+    if (!edgeDragging) return;
+    edgeDragPos = posFrom(e); edgeDrawProgress(edgeDragPos);
+  });
+  function end() {
+    if (!edgeDragging) return;
+    edgeDragging = false; bar.classList.remove('drag');
+    edgeCur.position = edgeDragPos; edgeCurAt = performance.now();
+    if (edgeHelper && edgeHelper.active) edgeHelperCmd('seek', edgeDragPos);
+    else if (edgeDemo) { edgeDemo.position = edgeDragPos; }
+  }
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+})();
+
+/* ---------- Tryb demo (tylko poza iCUE) ---------- */
 var EDGE_DEMO_TRACKS = [
-  { title: 'Northern Lights', artist: 'Aurora Drive', album: 'Midnight Signals', colors: ['#ff6a88', '#6a3fb5', '#0b1a4a'] },
-  { title: 'Golden Hour Drive', artist: 'The Midnight Coast', album: 'Sunset Tapes', colors: ['#f7b733', '#fc4a1a', '#4a0d2b'] },
-  { title: 'Deep Blue', artist: 'Low Tide', album: 'Harbour', colors: ['#43cea2', '#185a9d', '#06142e'] }
+  { title: 'Northern Lights', artist: 'Aurora Drive', album: 'Midnight Signals', len: 204, colors: ['#ff6a88', '#6a3fb5', '#0b1a4a'] },
+  { title: 'Golden Hour Drive', artist: 'The Midnight Coast', album: 'Sunset Tapes', len: 233, colors: ['#f7b733', '#fc4a1a', '#4a0d2b'] },
+  { title: 'Deep Blue', artist: 'Low Tide', album: 'Harbour', len: 187, colors: ['#43cea2', '#185a9d', '#06142e'] }
 ];
 var edgeDemoIdx = 0;
 function edgeDemoArt(t) {
@@ -139,25 +300,35 @@ function edgeDemoArt(t) {
     '<path d="M0 300 Q100 270 200 300 T400 290 V400 H0z" fill="#000" opacity=".35"/></svg>';
   return 'data:image/svg+xml;base64,' + btoa(svg);
 }
-function edgeDemoTrack(playing) {
+function edgeDemoTrack(playing, pos) {
   var t = EDGE_DEMO_TRACKS[edgeDemoIdx % EDGE_DEMO_TRACKS.length];
-  edgeDemo = { title: t.title, artist: t.artist, album: t.album, art: edgeDemoArt(t), playing: playing };
+  edgeDemo = { mode: 'demo', title: t.title, artist: t.artist, album: t.album, art: edgeDemoArt(t), playing: playing,
+    position: pos || 0, duration: t.len, seekable: true, shuffle: false, repeat: 'none', can: { shuffle: true, repeat: true } };
 }
 function edgeDemoCmd(method) {
+  edgeDemo.position = edgeCurPos();
   if (method === 'triggerPlayPause') edgeDemo.playing = !edgeDemo.playing;
   if (method === 'triggerNextTrack') { edgeDemoIdx++; edgeDemoTrack(true); }
   if (method === 'triggerPreviousTrack') { edgeDemoIdx = (edgeDemoIdx + EDGE_DEMO_TRACKS.length - 1) % EDGE_DEMO_TRACKS.length; edgeDemoTrack(true); }
+  if (method === 'shuffle') edgeDemo.shuffle = !edgeDemo.shuffle;
+  if (method === 'repeat') edgeDemo.repeat = { none: 'list', list: 'track', track: 'none' }[edgeDemo.repeat];
   edgeRender();
 }
 
-function edgeClock() { var n = new Date(); $('clock').textContent = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); }
+/* ---------- Start ---------- */
+function edgeClock() { var n = new Date(); $('clock').textContent = edgePad(n.getHours()) + ':' + edgePad(n.getMinutes()); }
 edgeClock(); setInterval(edgeClock, 5000);
 
 edgeApplyTheme();
 if (typeof iCUE_initialized !== 'undefined' && iCUE_initialized) edgeInit();
-/* Zapas: gdyby sygnaly nie przyszly, odswiezamy stan co sekunde. */
-setInterval(function () { if (!edgeBound) edgeBindMedia(); edgeRender(); }, 1000);
+edgePollHelper();
+setInterval(function () {
+  edgePollHelper();
+  if (!edgeBound) edgeBindMedia();
+  if (edgeDemo && edgeCur) edgeDemo.position = edgeCurPos();
+  if (!edgeHelper || !edgeHelper.active) edgeRender();
+}, 1000);
 setTimeout(function () {
-  if (!edgeMedia() && typeof iCUE_initialized === 'undefined') { edgeDemoTrack(true); edgeRender(); }
+  if (!edgeMedia() && !edgeHelper && typeof iCUE_initialized === 'undefined') { edgeDemoTrack(true, 78); edgeRender(); }
 }, 1500);
 edgeRender();

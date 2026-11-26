@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>'Edge Music'</title>
+<link rel="icon" href="resources/icon.svg" />
+<meta name="x-icue-property" content="textColor" data-label="tr('Text Color')" data-type="color" data-default="'#FFFFFF'" />
+<meta name="x-icue-property" content="accentColor" data-label="tr('Accent Color')" data-type="color" data-default="'#3DD6C6'" />
+<meta name="x-icue-property" content="backgroundColor" data-label="tr('Background Color')" data-type="color" data-default="'#000000'" />
+<meta name="x-icue-property" content="transparency" data-label="tr('Background Transparency')" data-type="slider" data-default="80" data-min="0" data-max="100" data-step="1" data-unit-label="'%'" />
+<script type="application/json" id="x-icue-groups">
+[{"title": "tr('Widget Personalization')", "properties": ["textColor", "accentColor", "backgroundColor", "transparency"]}]
+</script>
+</head>
+<body>
+<link rel="stylesheet" href="style.css" />
+<div id="bg"></div>
+<div class="art-bg"><img id="bgImg" alt="" /><div class="tint"></div></div>
+
+<main id="app" class="idle">
+  <div class="art-wrap">
+    <div class="art-glow" id="glow"></div>
+    <div class="art" id="art">
+      <div class="ph"><svg viewBox="0 0 24 24" fill="#fff"><path d="M9 18V5l12-2v13a3 3 0 1 1-2-2.8V7.1l-8 1.4V18a3 3 0 1 1-2-2.8z"/></svg></div>
+      <img id="artImg" alt="" />
+    </div>
+  </div>
+
+  <section class="info">
+    <div class="clock" id="clock"></div>
+    <div class="title" id="title">Nic nie gra</div>
+    <div class="artist" id="artist">Włącz muzykę w Spotify, Apple Music, TIDAL, Deezer lub w przeglądarce</div>
+    <div class="album" id="album"></div>
+
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+    <div class="controls">
+      <button class="ctl" id="prev" aria-label="Poprzedni">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.5v13a1 1 0 0 1-1.5.9L9 13.2a1.4 1.4 0 0 1 0-2.4l9.5-6.2A1 1 0 0 1 20 5.5z"/></svg>
+      </button>
+      <button class="ctl play" id="play" aria-label="Odtwórz / pauza">
+        <svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.5.9l12-7.4a1 1 0 0 0 0-1.8l-12-7.4A1 1 0 0 0 7 4.6z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg>
+      </button>
+      <button class="ctl" id="next" aria-label="Następny">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.5v13a1 1 0 0 0 1.5.9l9.5-6.2a1.4 1.4 0 0 0 0-2.4L5.5 4.6A1 1 0 0 0 4 5.5z"/></svg>
+      </button>
+    </div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

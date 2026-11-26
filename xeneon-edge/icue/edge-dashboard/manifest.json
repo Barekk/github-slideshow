@@ -1,0 +1,31 @@
+{
+  "author": "Bartek",
+  "id": "com.bartek.edgedashboard",
+  "name": "Edge Dashboard",
+  "description": "Clock, calendar, weather, timer and to-do list for Xeneon Edge",
+  "version": "1.0.0",
+  "interactive": true,
+  "preview_icon": "resources/icon.svg",
+  "min_framework_version": "1.0.0",
+  "min_app_version": "5.47.0",
+  "os": [
+    {
+      "platform": "windows"
+    }
+  ],
+  "supported_devices": [
+    {
+      "type": "dashboard_lcd"
+    }
+  ],
+  "permissions": [
+    {
+      "type": "url",
+      "domain": "api.open-meteo.com"
+    },
+    {
+      "type": "url",
+      "domain": "geocoding-api.open-meteo.com"
+    }
+  ]
+}

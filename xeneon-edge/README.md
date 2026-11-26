@@ -1,4 +1,52 @@
-# Edge Dashboard: widget dla Corsair Xeneon Edge
+# Widgety iCUE dla Corsair Xeneon Edge
+
+Natywne widgety do iCUE (pliki `.icuewidget`) są w folderze **`icue/`**, a gotowe paczki w **`icue/dist/`**:
+
+| Widget | Plik | Co robi |
+|---|---|---|
+| **Edge Music** | `icue/dist/edge-music.icuewidget` | „Teraz gra”: okładka, tytuł, wykonawca, album, odtwórz/pauza/poprzedni/następny, kolory dopasowane do okładki. Korzysta z wbudowanej wtyczki iCUE *Media Data Provider* (bez instalowania czegokolwiek). Działa ze Spotify, Apple Music, iTunes, TIDAL, Deezer, YouTube Music/SoundCloud w przeglądarce itd. |
+| **Edge Dashboard** | `icue/dist/edge-dashboard.icuewidget` | Zegar, kalendarz, pogoda (Open-Meteo), minutnik Pomodoro, lista zadań. |
+| **Edge Discord** | `icue/dist/edge-discord.icuewidget` | Serwer Discord: kto jest online, w co gra, kto siedzi na kanałach głosowych, przycisk „Dołącz”. |
+
+## Instalacja
+
+1. Wymagane **iCUE 5.47 lub nowsze** (Windows).
+2. W iCUE otwórz **Widgety → +** i wskaż plik `.icuewidget` (albo kliknij plik dwukrotnie).
+3. Przeciągnij widget na ekran Xeneon Edge i wybierz rozmiar: S, M, L lub XL (poziomo albo pionowo).
+   Układ dopasowuje się sam; w mniejszych rozmiarach część paneli jest ukrywana.
+
+## Ustawienia (w iCUE, po kliknięciu widgetu)
+
+- **Edge Dashboard → Weather → City**: nazwa miasta (np. `Kraków`) albo współrzędne `50.06,19.94`.
+- **Edge Discord → Discord Server ID**: ID serwera. Najpierw w Discordzie włącz
+  *Ustawienia serwera → Widget → Włącz widget serwera* (stamtąd skopiujesz też ID).
+- Wszystkie: **Widget Personalization**, czyli kolor tekstu, kolor akcentu, kolor tła i przezroczystość tła.
+
+## Aktualizacja
+
+Po zaimportowaniu nowej wersji usuń widget z ekranu Edge i dodaj go ponownie, bo iCUE trzyma stary rozmiar i położenie.
+
+## Budowanie ze źródeł
+
+```
+python icue/build.py        # tworzy icue/dist/*.icuewidget (zwykły ZIP zawartości folderu)
+```
+Opcjonalnie oficjalny walidator: `npm install -g icuewidget-cli`, potem `icuewidget validate icue/edge-music`.
+
+## Ograniczenia
+
+- Wtyczka multimediów iCUE nie podaje pozycji ani długości utworu, nie obsługuje też losowania i powtarzania,
+  dlatego Edge Music ma zamiast paska postępu animowany korektor. Pełniejszy odtwarzacz (z przewijaniem,
+  losowaniem i powtarzaniem) jest w `music/`, ale wymaga uruchomienia pomocnika w Pythonie (opis niżej).
+- Edge Discord korzysta z publicznego widgetu serwera: nie pokazuje wiadomości i nie steruje mikrofonem.
+
+---
+
+# Wersje przeglądarkowe (bez iCUE)
+
+Poniższe strony działają w zwykłej przeglądarce (np. na pełnym ekranie na Edge'u).
+
+## Edge Dashboard: `index.html`
 
 Samodzielna strona HTML (jeden plik, bez zależności) zaprojektowana pod ekran
 Xeneon Edge 2560×720, obsługiwany dotykiem. Zawiera:

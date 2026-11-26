@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>'Edge Discord'</title>
+<link rel="icon" href="resources/icon.svg" />
+<meta name="x-icue-property" content="guildId" data-label="tr('Discord Server ID')" data-type="textfield" data-default="''" />
+<meta name="x-icue-property" content="textColor" data-label="tr('Text Color')" data-type="color" data-default="'#FFFFFF'" />
+<meta name="x-icue-property" content="accentColor" data-label="tr('Accent Color')" data-type="color" data-default="'#5865F2'" />
+<meta name="x-icue-property" content="backgroundColor" data-label="tr('Background Color')" data-type="color" data-default="'#000000'" />
+<meta name="x-icue-property" content="transparency" data-label="tr('Background Transparency')" data-type="slider" data-default="80" data-min="0" data-max="100" data-step="1" data-unit-label="'%'" />
+<script type="application/json" id="x-icue-groups">
+[{"title": "tr('Discord')", "properties": ["guildId"]}, {"title": "tr('Widget Personalization')", "properties": ["textColor", "accentColor", "backgroundColor", "transparency"]}]
+</script>
+</head>
+<body>
+<link rel="stylesheet" href="style.css" />
+<div id="bg"></div>
+<main id="app">
+  <section class="panel" id="server">
+    <div>
+      <div class="srv-top">
+        <div class="srv-icon" id="srvIcon"></div>
+        <div style="min-width:0">
+          <div class="srv-name" id="srvName">Discord</div>
+          <div class="srv-sub" id="srvSub">Ładowanie…</div>
+        </div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="statOnline">–</b><span><i class="dot" style="background:var(--online)"></i>Online</span></div>
+      <div class="stat"><b id="statVoice">–</b><span><i class="dot" style="background:var(--blurple)"></i>Na głosowym</span></div>
+    </div>
+    <div>
+      <a class="join disabled" id="join" target="_blank" rel="noopener">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5v-2H5V5h5V3zm4.6 4.4L13.2 8.8l2.2 2.2H8v2h7.4l-2.2 2.2 1.4 1.4L19.2 12l-4.6-4.6z"/></svg>
+        Dołącz do serwera
+      </a>
+      <div class="upd" id="upd"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="voice">
+    <div class="label"><span>Kanały głosowe</span><span class="count" id="voiceCount"></span></div>
+    <div class="scroll" id="voiceList"></div>
+  </section>
+
+  <section class="panel" id="members">
+    <div class="label"><span>Online <span class="count" id="memCount"></span></span>
+      <span class="filters" id="filters">
+        <button data-f="all" class="active">Wszyscy</button>
+        <button data-f="game">W grze</button>
+        <button data-f="voice">Na głosowym</button>
+      </span>
+    </div>
+    <div class="scroll"><div class="m-grid" id="memList"></div></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "author": "Bartek",
+  "id": "com.bartek.edgediscord",
+  "name": "Edge Discord",
+  "description": "Discord server: online members, voice channels and games",
+  "version": "1.0.0",
+  "interactive": true,
+  "preview_icon": "resources/icon.svg",
+  "min_framework_version": "1.0.0",
+  "min_app_version": "5.47.0",
+  "os": [
+    {
+      "platform": "windows"
+    }
+  ],
+  "supported_devices": [
+    {
+      "type": "dashboard_lcd"
+    }
+  ],
+  "permissions": [
+    {
+      "type": "url",
+      "domain": "discord.com"
+    },
+    {
+      "type": "url",
+      "domain": "cdn.discordapp.com"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>'Edge Dashboard'</title>
+<link rel="icon" href="resources/icon.svg" />
+<meta name="x-icue-property" content="city" data-label="tr('City (or lat,lon)')" data-type="textfield" data-default="'Warszawa'" />
+<meta name="x-icue-property" content="textColor" data-label="tr('Text Color')" data-type="color" data-default="'#FFFFFF'" />
+<meta name="x-icue-property" content="accentColor" data-label="tr('Accent Color')" data-type="color" data-default="'#F5C518'" />
+<meta name="x-icue-property" content="backgroundColor" data-label="tr('Background Color')" data-type="color" data-default="'#000000'" />
+<meta name="x-icue-property" content="transparency" data-label="tr('Background Transparency')" data-type="slider" data-default="80" data-min="0" data-max="100" data-step="1" data-unit-label="'%'" />
+<script type="application/json" id="x-icue-groups">
+[{"title": "tr('Weather')", "properties": ["city"]}, {"title": "tr('Widget Personalization')", "properties": ["textColor", "accentColor", "backgroundColor", "transparency"]}]
+</script>
+</head>
+<body>
+<link rel="stylesheet" href="style.css" />
+<div id="bg"></div>
+<main id="app">
+
+  <section class="panel" id="clock">
+    <div class="time"><span id="hm">--:--</span><span class="sec" id="ss">--</span></div>
+    <div class="date" id="date"></div>
+    <div class="date-sub" id="dateSub"></div>
+    <div class="progress-day" title="Postęp dnia"><div id="dayBar"></div></div>
+  </section>
+
+  <section class="panel" id="cal">
+    <div class="label"><span id="calTitle"></span>
+      <span class="cal-nav"><button id="calPrev" aria-label="Poprzedni miesiąc">‹</button><button id="calNext" aria-label="Następny miesiąc">›</button></span>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </section>
+
+  <section class="panel" id="weather">
+    <div class="label"><span id="wCity">Pogoda</span><span id="wUpd"></span></div>
+    <div id="wBody" style="display:flex;flex-direction:column;flex:1;min-height:0"><div class="w-msg">Ładowanie pogody…</div></div>
+  </section>
+
+  <section class="panel" id="timer">
+    <div class="label"><span>Minutnik</span></div>
+    <div class="ring-wrap">
+      <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="8"/>
+        <circle class="ring-fg" id="ring" cx="60" cy="60" r="52" fill="none" stroke-width="8"/></svg>
+      <div class="ring-text" id="tText">25:00</div>
+    </div>
+    <div class="t-presets" id="presets">
+      <button class="chip" data-min="5">5</button>
+      <button class="chip" data-min="15">15</button>
+      <button class="chip active" data-min="25">25</button>
+      <button class="chip" data-min="50">50</button>
+    </div>
+    <div class="t-ctrl">
+      <button class="chip primary" id="tStart">Start</button>
+      <button class="chip" id="tReset">Reset</button>
+    </div>
+  </section>
+
+  <section class="panel" id="todo">
+    <div class="label"><span>Zadania</span><span id="todoCount"></span></div>
+    <ul class="todo-list" id="todoList"></ul>
+    <form class="todo-add" id="todoForm" autocomplete="off">
+      <input id="todoInput" placeholder="Dodaj zadanie…" maxlength="120">
+      <button type="submit" aria-label="Dodaj">+</button>
+    </form>
+  </section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>

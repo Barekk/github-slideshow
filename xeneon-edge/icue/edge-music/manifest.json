@@ -2,17 +2,23 @@
   "author": "Bartek",
   "id": "com.bartek.edgemusic",
   "name": "Edge Music",
-  "description": "Now playing with album art, track position (with optional local helper) and touch media controls (Spotify, Apple Music, TIDAL, Deezer, YouTube Music and more)",
-  "version": "1.1.0",
+  "description": "Now playing with album art and touch media controls",
+  "version": "1.1.1",
   "interactive": true,
   "preview_icon": "resources/icon.svg",
   "min_framework_version": "1.0.0",
   "min_app_version": "5.44.0",
-  "os": [{ "platform": "windows" }],
-  "supported_devices": [{ "type": "dashboard_lcd" }],
-  "required_plugins": ["widgetbuilder.mediadataprovider:Media:1.1"],
-  "permissions": [
-    { "type": "url", "domain": "127.0.0.1" },
-    { "type": "url", "domain": "localhost" }
+  "os": [
+    {
+      "platform": "windows"
+    }
+  ],
+  "supported_devices": [
+    {
+      "type": "dashboard_lcd"
+    }
+  ],
+  "required_plugins": [
+    "widgetbuilder.mediadataprovider:Media:1.1"
   ]
 }

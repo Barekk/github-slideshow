@@ -57,8 +57,12 @@ Wyłączenie: `music/uninstall-autostart.bat`. Pomocnik nasłuchuje tylko lokaln
 
 ## Edge Discord: logowanie na własne konto
 
-Widget Edge Discord może pokazywać **Twoje konto**: profil, kanał głosowy, na którym jesteś (kto mówi, kto jest wyciszony),
-duże przyciski **Mikrofon / Dźwięk / Rozłącz** oraz ostatnie **powiadomienia**. Używa oficjalnego Discord RPC przez aplikację
+Widget Edge Discord może pokazywać **Twoje konto** w układzie jak klient Discord:
+- u góry **ikony serwerów**: dotknięcie przełącza serwer,
+- po lewej **kanały głosowe z osobami** (dotknięcie kanału = dołączenie) i **kanały tekstowe**,
+- na środku **rozmowa**: duże awatary, zielona obwódka u osoby mówiącej, znaczek wyciszenia, **głośność każdej osoby −/+**, czas rozmowy,
+- po prawej **czat** wybranego kanału tekstowego, na żywo (tylko odczyt; odpisujesz w aplikacji Discord),
+- na dole: Ty, **baner powiadomień** (np. kto dzwoni) i przyciski **Mikrofon, Dźwięk, Ekran, Kamera, Soundboard, Rozłącz**. Używa oficjalnego Discord RPC przez aplikację
 Discord na PC (jak Stream Deck); bez tokenów konta i bez „self-botów”, więc zgodnie z regulaminem Discorda.
 
 1. Zainstaluj pomocnika (patrz wyżej, `music/install-autostart.bat`). Ten sam pomocnik obsługuje muzykę i Discord.
@@ -75,7 +79,9 @@ Pomocnik odrzuca żądania od zwykłych stron internetowych, więc żadna strona
 ## Ograniczenia
 
 - Widok „Serwer” w Edge Discord korzysta z publicznego widgetu serwera. Powiadomienia i sterowanie mikrofonem działają w widoku „Moje konto” (z pomocnikiem).
-- Discord RPC nie pozwala czytać ani wysyłać wiadomości; widget pokazuje tylko powiadomienia, które Discord wyświetla na PC.
+- Discord RPC pozwala czytać czat, ale nie pozwala wysyłać wiadomości, więc pole wiadomości w widgecie jest tylko informacyjne.
+- Kamera, udostępnianie ekranu i soundboard to nowsze komendy Discord RPC; jeśli Twoja wersja Discorda ich nie obsługuje, przycisk nic nie zrobi.
+- Po aktualizacji do tej wersji zaloguj się ponownie (kliknij „Zaloguj ponownie” przy czacie), żeby Discord nadał uprawnienie do czytania czatu.
 
 ---
 

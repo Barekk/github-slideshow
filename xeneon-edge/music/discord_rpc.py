@@ -27,7 +27,12 @@ CONFIG_PATH = os.path.join(HERE, "discord_config.json")
 TOKEN_PATH = os.path.join(HERE, "discord_token.json")
 TOKEN_URL = os.environ.get("EDGE_DISCORD_TOKEN_URL", "https://discord.com/api/oauth2/token")
 DEFAULT_REDIRECT = "http://127.0.0.1:5577/discord/callback"
-SCOPES = ["rpc", "identify", "rpc.voice.read", "rpc.voice.write", "rpc.notifications.read"]
+BASE_SCOPES = ["rpc", "identify", "rpc.voice.read", "rpc.voice.write", "rpc.notifications.read"]
+# czytanie czatu + kamera/udostepnianie ekranu (gdyby Discord odrzucil ktorys zakres, logujemy sie z BASE_SCOPES)
+SCOPES = BASE_SCOPES + ["messages.read", "rpc.video.write", "rpc.screenshare.write"]
+VOICE_TYPES = (2, 13)          # kanal glosowy, scena
+TEXT_TYPES = (0, 5)            # kanal tekstowy, ogloszenia
+MAX_MESSAGES = 40
 
 OP_HANDSHAKE, OP_FRAME, OP_CLOSE, OP_PING, OP_PONG = 0, 1, 2, 3, 4
 MAX_NOTIFICATIONS = 8
@@ -139,13 +144,33 @@ class DiscordRPC:
         self.notifications = []
         self.guild_names = {}
         self._sub_channel = None
+        self.scopes = []
+        self.guilds = []               # [{"id","name","icon"}]
+        self.guild_id = None           # przegladany serwer
+        self.channels = []             # kanaly przegladanego serwera [{"id","name","type"}]
+        self.chan_members = {}         # channel_id -> [member] (pozostale kanaly glosowe)
+        self.chat = None               # {"id","name","messages":[...]}
+        self._sub_chat = None
+        self.chat_error = None
+        self.joined_at = None
+        self.sounds = None
+        self.sounds_error = None
+        self.prefs = dict(self.cfg.get("prefs") or {})
+        self._poll_task = None
 
     # ---------- stan dla HTTP ----------
     def snapshot(self):
-        members = []
-        for uid, m in self.members.items():
-            members.append(dict(m, speaking=uid in self.speaking))
-        members.sort(key=lambda m: (not m["speaking"], (m["name"] or "").lower()))
+        me = (self.user or {}).get("id")
+        members = [dict(m, speaking=uid in self.speaking, me=uid == me) for uid, m in self.members.items()]
+        members.sort(key=lambda m: (m["name"] or "").lower())
+        cur = self.channel["id"] if self.channel else None
+        chans = []
+        for c in self.channels:
+            item = dict(c)
+            if c["type"] in VOICE_TYPES:
+                item["members"] = [{"id": m["id"], "name": m["name"], "avatar": m["avatar"], "mute": m["mute"], "deaf": m["deaf"],
+                                    "speaking": m["speaking"]} for m in members] if c["id"] == cur else self.chan_members.get(c["id"], [])
+            chans.append(item)
         return {
             "status": self.status,
             "error": self.error,
@@ -154,8 +179,16 @@ class DiscordRPC:
             "redirect_uri": self.cfg.get("redirect_uri") or DEFAULT_REDIRECT,
             "user": self.user,
             "settings": self.settings,
-            "voice": dict(self.channel, members=members) if self.channel else None,
+            "voice": dict(self.channel, members=members, joined_at=self.joined_at) if self.channel else None,
             "notifications": self.notifications,
+            "guilds": self.guilds,
+            "guild_id": self.guild_id,
+            "channels": chans,
+            "chat": self.chat,
+            "chat_error": self.chat_error,
+            "sounds": self.sounds,
+            "sounds_error": self.sounds_error,
+            "now": int(time.time()),
         }
 
     # ---------- petla glowna ----------
@@ -320,6 +353,8 @@ class DiscordRPC:
         if not await self._token_valid():
             raise RPCError(0, "token wygasl")
         data = await self.call("AUTHENTICATE", {"access_token": self.token["access_token"]})
+        self.scopes = data.get("scopes") or []
+        self.chat_error = None if "messages.read" in self.scopes else "Zaloguj się ponownie, żeby włączyć czat."
         u = data.get("user") or {}
         self.user = {"id": u.get("id"), "name": u.get("global_name") or u.get("username"),
                      "username": u.get("username"), "avatar": _avatar(u)}
@@ -327,14 +362,19 @@ class DiscordRPC:
         await self._setup()
 
     async def login(self):
-        if self.status not in ("needs_login", "error") or not self.proto:
+        if self.status not in ("needs_login", "error", "connected") or not self.proto:
             return
         if not self.cfg.get("client_secret"):
             self.status, self.error = "error", "Brak Client Secret w konfiguracji"
             return
         self.status, self.error = "authorizing", None
         try:
-            data = await self.call("AUTHORIZE", {"client_id": str(self.cfg["client_id"]), "scopes": SCOPES}, timeout=180)
+            try:
+                data = await self.call("AUTHORIZE", {"client_id": str(self.cfg["client_id"]), "scopes": SCOPES}, timeout=180)
+            except RPCError as e:
+                if "scope" not in str(e).lower():
+                    raise
+                data = await self.call("AUTHORIZE", {"client_id": str(self.cfg["client_id"]), "scopes": BASE_SCOPES}, timeout=180)
             tok = await self.loop.run_in_executor(None, _post_token, {
                 "client_id": self.cfg["client_id"], "client_secret": self.cfg["client_secret"],
                 "grant_type": "authorization_code", "code": data["code"],
@@ -356,6 +396,108 @@ class DiscordRPC:
         except RPCError:
             pass
         await self._load_channel()
+        if self._poll_task:
+            self._poll_task.cancel()
+        self._poll_task = self.loop.create_task(self._poller())
+
+    # ---------- serwery, kanaly, czat ----------
+    async def _poller(self):
+        tick = 0
+        while self.proto and self.status == "connected":
+            try:
+                if tick % 12 == 0:
+                    await self._load_guilds()
+                if tick % 6 == 0:
+                    await self._load_channels()
+                await self._load_voice_members()
+                if self.chat is None and not self.chat_error:
+                    await self._select_chat(None)
+            except RPCError:
+                pass
+            except asyncio.CancelledError:
+                return
+            tick += 1
+            await asyncio.sleep(5)
+
+    async def _load_guilds(self):
+        data = await self.call("GET_GUILDS")
+        self.guilds = [{"id": g.get("id"), "name": g.get("name"), "icon": g.get("icon_url")} for g in data.get("guilds") or []]
+        if not self.guild_id and self.guilds:
+            self.guild_id = (self.channel or {}).get("guild_id") or self.prefs.get("guild") or self.guilds[0]["id"]
+
+    async def _load_channels(self):
+        if not self.guild_id:
+            return
+        data = await self.call("GET_CHANNELS", {"guild_id": self.guild_id})
+        self.channels = [{"id": c.get("id"), "name": c.get("name"), "type": c.get("type")}
+                         for c in data.get("channels") or [] if c.get("type") in VOICE_TYPES + TEXT_TYPES]
+
+    async def _load_voice_members(self):
+        cur = self.channel["id"] if self.channel else None
+        found = {}
+        for c in [c for c in self.channels if c["type"] in VOICE_TYPES][:20]:
+            if c["id"] == cur:
+                continue
+            try:
+                ch = await self.call("GET_CHANNEL", {"channel_id": c["id"]})
+            except RPCError:
+                continue
+            found[c["id"]] = [dict(self._member(vs)[1], speaking=False) for vs in ch.get("voice_states") or []]
+        self.chan_members = found
+
+    def _message(self, m):
+        a = m.get("author") or {}
+        content = m.get("content") or ""
+        for u in m.get("mentions") or []:
+            name = "@" + (u.get("global_name") or u.get("username") or "")
+            content = content.replace(f"<@{u.get('id')}>", name).replace(f"<@!{u.get('id')}>", name)
+        if not content and (m.get("attachments") or m.get("embeds")):
+            content = "📎 załącznik"
+        me = (self.user or {}).get("id")
+        return {"id": m.get("id"), "author": m.get("nick") or a.get("global_name") or a.get("username") or "?",
+                "avatar": _avatar(a), "color": m.get("author_color"), "time": m.get("timestamp"),
+                "content": content[:600], "mention": any(u.get("id") == me for u in m.get("mentions") or [])}
+
+    async def _chat_subs(self, channel_id, sub):
+        cmd = "SUBSCRIBE" if sub else "UNSUBSCRIBE"
+        for evt in ("MESSAGE_CREATE", "MESSAGE_UPDATE", "MESSAGE_DELETE"):
+            try:
+                await self.call(cmd, {"channel_id": channel_id}, evt=evt)
+            except RPCError:
+                pass
+
+    async def _select_chat(self, channel_id):
+        if not channel_id:
+            texts = [c for c in self.channels if c["type"] in TEXT_TYPES]
+            pref = (self.prefs.get("chat") or {}).get(self.guild_id or "")
+            channel_id = pref if any(c["id"] == pref for c in texts) else (texts[0]["id"] if texts else None)
+        if not channel_id:
+            return
+        if self._sub_chat and self._sub_chat != channel_id:
+            await self._chat_subs(self._sub_chat, False)
+            self._sub_chat = None
+        try:
+            ch = await self.call("GET_CHANNEL", {"channel_id": channel_id})
+        except RPCError as e:
+            self.chat_error = f"Nie można odczytać kanału: {e}"
+            return
+        msgs = [self._message(m) for m in ch.get("messages") or []]
+        self.chat = {"id": channel_id, "name": ch.get("name") or "", "topic": ch.get("topic") or "", "messages": msgs[-MAX_MESSAGES:]}
+        if self._sub_chat != channel_id:
+            await self._chat_subs(channel_id, True)
+            self._sub_chat = channel_id
+
+    async def _refresh_guild(self):
+        try:
+            await self._load_channels()
+            await self._select_chat(None)
+            await self._load_voice_members()
+        except RPCError:
+            pass
+
+    def _save_prefs(self):
+        self.cfg["prefs"] = self.prefs
+        _save(CONFIG_PATH, self.cfg)
 
     # ---------- kanal glosowy ----------
     def _member(self, vs):
@@ -367,6 +509,7 @@ class DiscordRPC:
             "avatar": _avatar(u),
             "mute": bool(st.get("mute") or st.get("self_mute") or st.get("suppress")),
             "deaf": bool(st.get("deaf") or st.get("self_deaf")),
+            "volume": vs.get("volume", 100),
         }
 
     async def _voice_subs(self, channel_id, sub):
@@ -387,8 +530,14 @@ class DiscordRPC:
             self._sub_channel = None
         if not ch:
             self._reset_voice()
+            self.joined_at = None
             return
         gid = ch.get("guild_id")
+        if not self.channel or self.channel.get("id") != ch.get("id"):
+            self.joined_at = int(time.time())
+            if gid and gid != self.guild_id:
+                self.guild_id, self.chat, self.channels = gid, None, []
+                self.loop.create_task(self._refresh_guild())
         if gid and gid not in self.guild_names:
             try:
                 g = await self.call("GET_GUILD", {"guild_id": gid})
@@ -420,6 +569,18 @@ class DiscordRPC:
             self.speaking.discard(data.get("user_id"))
         elif evt == "VOICE_SETTINGS_UPDATE":
             self.settings = {"mute": bool(data.get("mute")), "deaf": bool(data.get("deaf"))}
+        elif evt in ("MESSAGE_CREATE", "MESSAGE_UPDATE", "MESSAGE_DELETE"):
+            if not self.chat or data.get("channel_id") != self.chat["id"]:
+                return
+            msg = data.get("message") or {}
+            msgs = self.chat["messages"]
+            if evt == "MESSAGE_DELETE":
+                self.chat["messages"] = [m for m in msgs if m["id"] != msg.get("id")]
+            elif evt == "MESSAGE_UPDATE":
+                self.chat["messages"] = [self._message(msg) if m["id"] == msg.get("id") else m for m in msgs]
+            else:
+                msgs.append(self._message(msg))
+                del msgs[:-MAX_MESSAGES]
         elif evt == "NOTIFICATION_CREATE":
             self.notifications.insert(0, {
                 "title": data.get("title") or "", "body": data.get("body") or "",
@@ -449,6 +610,7 @@ class DiscordRPC:
             return True
         if cmd == "logout":
             self.token, self.user = None, None
+            self.guilds, self.channels, self.chan_members, self.chat, self.guild_id = [], [], {}, None, None
             _remove(TOKEN_PATH)
             self.status = "needs_login"
             self._close()           # Discord nie ma "wyloguj" w RPC - zaczynamy nowe polaczenie
@@ -469,5 +631,50 @@ class DiscordRPC:
             return True
         if cmd == "leave":
             await self.call("SELECT_VOICE_CHANNEL", {"channel_id": None})
+            return True
+        if cmd == "join":
+            await self.call("SELECT_VOICE_CHANNEL", {"channel_id": str(value.get("channel_id")), "force": True}, timeout=15)
+            return True
+        if cmd == "guild":
+            self.guild_id = str(value.get("guild_id"))
+            self.prefs["guild"] = self.guild_id
+            self._save_prefs()
+            self.chat, self.channels, self.chan_members, self.sounds = None, [], {}, None
+            await self._refresh_guild()
+            return True
+        if cmd == "chat":
+            cid = str(value.get("channel_id"))
+            self.prefs.setdefault("chat", {})[self.guild_id or ""] = cid
+            self._save_prefs()
+            await self._select_chat(cid)
+            return True
+        if cmd == "user_volume":
+            vol = max(0, min(200, int(value.get("volume", 100))))
+            await self.call("SET_USER_VOICE_SETTINGS", {"user_id": str(value.get("user_id")), "volume": vol})
+            uid = str(value.get("user_id"))
+            if uid in self.members:
+                self.members[uid]["volume"] = vol
+            return True
+        if cmd == "video":
+            await self.call("TOGGLE_VIDEO")
+            return True
+        if cmd == "screenshare":
+            await self.call("TOGGLE_SCREENSHARE")
+            return True
+        if cmd == "sounds":
+            try:
+                data = await self.call("GET_SOUNDBOARD_SOUNDS")
+                items = data if isinstance(data, list) else (data.get("sounds") or [])
+                self.sounds = [{"id": x.get("sound_id"), "name": x.get("name"), "emoji": x.get("emoji_name"),
+                                "guild_id": x.get("guild_id")} for x in items if x.get("available", True)]
+                self.sounds_error = None
+            except RPCError as e:
+                self.sounds, self.sounds_error = [], f"Soundboard niedostępny: {e}"
+            return True
+        if cmd == "play_sound":
+            args = {"sound_id": str(value.get("sound_id"))}
+            if value.get("guild_id"):
+                args["guild_id"] = str(value.get("guild_id"))
+            await self.call("PLAY_SOUNDBOARD_SOUND", args)
             return True
         raise RPCError(0, f"Nieznane polecenie: {cmd}")

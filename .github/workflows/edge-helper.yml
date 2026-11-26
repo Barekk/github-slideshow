@@ -43,7 +43,8 @@ jobs:
           --add-data "start.html;."
           --add-data "discord_setup.html;."
           --add-data "index.html;."
-          --add-data "../icue/dist/*.icuewidget;widgets"
+          --add-data "../icue/dist/edge-music.icuewidget;widgets"
+          --add-data "../icue/dist/edge-discord.icuewidget;widgets"
           music_server.py
 
       - name: Self-test

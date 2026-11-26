@@ -18,7 +18,6 @@ Natywne widgety do iCUE (pliki `.icuewidget`) są w folderze **`icue/`**, a goto
 | Widget | Plik | Co robi |
 |---|---|---|
 | **Edge Music** | `icue/dist/edge-music.icuewidget` | „Teraz gra”: okładka, tytuł, wykonawca, album, odtwórz/pauza/poprzedni/następny, kolory dopasowane do okładki. Korzysta z wbudowanej wtyczki iCUE *Media Data Provider* (bez instalowania czegokolwiek). Działa ze Spotify, Apple Music, iTunes, TIDAL, Deezer, YouTube Music/SoundCloud w przeglądarce itd. |
-| **Edge Dashboard** | `icue/dist/edge-dashboard.icuewidget` | Zegar, kalendarz, pogoda (Open-Meteo), minutnik Pomodoro, lista zadań. |
 | **Edge Discord** | `icue/dist/edge-discord.icuewidget` | Serwer Discord: kto jest online, w co gra, kto siedzi na kanałach głosowych, przycisk „Dołącz”. |
 
 ## Instalacja
@@ -30,7 +29,6 @@ Natywne widgety do iCUE (pliki `.icuewidget`) są w folderze **`icue/`**, a goto
 
 ## Ustawienia (w iCUE, po kliknięciu widgetu)
 
-- **Edge Dashboard → Weather → City**: nazwa miasta (np. `Kraków`) albo współrzędne `50.06,19.94`.
 - **Edge Discord → Discord Server ID**: ID serwera. Najpierw w Discordzie włącz
   *Ustawienia serwera → Widget → Włącz widget serwera* (stamtąd skopiujesz też ID).
 - Wszystkie: **Widget Personalization**, czyli kolor tekstu, kolor akcentu, kolor tła i przezroczystość tła.

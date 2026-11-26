@@ -71,7 +71,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const NAMES = { 'edge-music.icuewidget': '🎵 Edge Music', 'edge-discord.icuewidget': '💬 Edge Discord', 'edge-dashboard.icuewidget': '🕒 Edge Dashboard' };
+  const NAMES = { 'edge-music.icuewidget': '🎵 Edge Music', 'edge-discord.icuewidget': '💬 Edge Discord' };
   const DC = { connected: ['ok', 'Połączono'], needs_login: ['wait', 'Skonfigurowano: zaloguj się'], authorizing: ['wait', 'Czekam na zatwierdzenie w Discordzie'],
     not_configured: ['bad', 'Nie połączono'], no_discord: ['bad', 'Aplikacja Discord nie działa'], error: ['bad', 'Błąd'], starting: ['wait', 'Uruchamianie…'] };
   let app = null;

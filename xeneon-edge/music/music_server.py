@@ -257,6 +257,7 @@ async def do_cmd(cmd, value=None):
 
 
 WIDGETS_DIR = os.path.join(RES_DIR, "widgets") if FROZEN else os.path.join(HERE, "..", "icue", "dist")
+BUNDLED_WIDGETS = ("edge-music.icuewidget", "edge-discord.icuewidget")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
@@ -294,7 +295,7 @@ def set_autostart(on):
 
 
 def app_info():
-    widgets = sorted(f for f in os.listdir(WIDGETS_DIR) if f.endswith(".icuewidget")) if os.path.isdir(WIDGETS_DIR) else []
+    widgets = sorted(f for f in os.listdir(WIDGETS_DIR) if f in BUNDLED_WIDGETS) if os.path.isdir(WIDGETS_DIR) else []
     return {"version": APP_VERSION, "frozen": FROZEN, "autostart": autostart_enabled(), "media": MEDIA,
             "media_error": MEDIA_ERROR, "volume": volume.AVAILABLE, "widgets": widgets, "data_dir": DATA_DIR}
 
@@ -346,7 +347,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _widget(self, name):
         path = os.path.join(WIDGETS_DIR, os.path.basename(name))
-        if not name.endswith(".icuewidget") or not os.path.isfile(path):
+        if os.path.basename(name) not in BUNDLED_WIDGETS or not os.path.isfile(path):
             return self._send(404, {"error": "not found"})
         with open(path, "rb") as f:
             data = f.read()
@@ -440,7 +441,7 @@ def selftest():
         except Exception as e:
             check(path, False, str(e))
     info = app_info()
-    check("widgety w paczce", len(info["widgets"]) >= 3, ", ".join(info["widgets"]))
+    check("widgety w paczce", {"edge-music.icuewidget", "edge-discord.icuewidget"} <= set(info["widgets"]), ", ".join(info["widgets"]))
     with open(os.path.join(DATA_DIR, "selftest.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
     print("\n".join(out))
